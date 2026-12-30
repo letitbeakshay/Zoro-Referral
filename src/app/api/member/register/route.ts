@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { PUBLIC_GYM_ID } from '@/lib/fit/auth'
 import { nextReferralCode } from '@/lib/fit/data'
+import { isSmallPhoto } from '@/lib/fit/photo'
 import { normalizePhone } from '@/lib/fit/phone'
 
 export async function POST(request: Request) {
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
     }
     if (!phone?.trim()) {
       return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
+    }
+
+    if (avatar && !isSmallPhoto(avatar)) {
+      return NextResponse.json({ error: 'That photo could not be used. Please try another one.' }, { status: 400 })
     }
 
     const gymId = PUBLIC_GYM_ID

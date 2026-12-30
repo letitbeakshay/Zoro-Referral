@@ -1,11 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { MessageCircle, Pencil, Phone, Trash2 } from "lucide-react"
-import { deleteMembership } from "@/app/admin/actions"
-import { ActionButton } from "@/components/fit/ActionForm"
-import { Avatar, Empty, PageHeader, Pill, Section } from "@/components/fit/ui"
+import { Pencil, Phone, Trash2 } from "lucide-react"
+import { deleteMembership, recordPayment } from "@/app/admin/actions"
+import { ActionButton, ActionForm } from "@/components/fit/ActionForm"
+import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
+import { Avatar, Empty, Field, PageHeader, Pill, Section } from "@/components/fit/ui"
 import { requireStaff } from "@/lib/fit/auth"
 import { expiryStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
+import { memberMessage } from "@/lib/fit/messages"
+import { formatMoney } from "@/lib/fit/money"
 import { GENDERS } from "@/lib/fit/options"
 import { displayPhone, telLink, whatsappLink } from "@/lib/fit/phone"
 import { prisma } from "@/lib/prisma"
@@ -24,13 +27,13 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
   const today = todayIn(gym.timezone)
   const status = expiryStatus(member.expiresOn, today)
   const end = member.expiresOn ? toYmd(member.expiresOn) : null
-  const message = end
-    ? `Hi ${member.name}, this is ${gym.name}. Your ${member.planName} membership ${end < today ? "expired" : "is valid until"} ${end < today ? "on " : ""}${formatDate(end)}. Would you like to renew?`
-    : `Hi ${member.name}, this is ${gym.name}.`
+  const owes = Number(member.balanceDue)
 
   const details = [
     ["Joined", member.joinedOn && formatDate(toYmd(member.joinedOn))],
     ["Member ID", member.membershipId],
+    ["Last messaged", member.lastContactedOn && formatDate(toYmd(member.lastContactedOn))],
+    ["Blood group", member.bloodGroup],
     ["Email", member.email],
     ["Gender", member.gender && GENDERS[member.gender as keyof typeof GENDERS]],
     ["Date of birth", member.dateOfBirth && formatDate(toYmd(member.dateOfBirth))],
@@ -60,12 +63,24 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={telLink(member.phone)} className="flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 font-medium"><Phone className="size-4.5" /> Call</a>
-          <a href={whatsappLink(member.phone, message)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 font-medium"><MessageCircle className="size-4.5" /> WhatsApp</a>
+          <WhatsAppButton name={member.name} memberId={id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} className="h-12 rounded-full border border-white/25 font-medium">WhatsApp</WhatsAppButton>
           <Link href={`/admin/members/${id}/renew`} className="col-span-2 flex h-12 items-center justify-center rounded-full bg-white font-medium text-black">
             {end ? "Renew membership" : "Add membership"}
           </Link>
         </div>
       </section>
+
+      {owes > 0 && (
+        <section className="space-y-4 rounded-3xl bg-warn-soft p-5">
+          <div>
+            <h2 className="text-sm font-medium text-warn">Still to pay</h2>
+            <p className="text-3xl font-medium tracking-tight tabular-nums">{formatMoney(owes)}</p>
+          </div>
+          <ActionForm key={owes} action={recordPayment.bind(null, id)} submitLabel="Record payment">
+            <Field label="Amount received" hint="₹" name="paid" inputMode="decimal" defaultValue={owes} autoComplete="off" />
+          </ActionForm>
+        </section>
+      )}
 
       <Section title="Memberships">
         {member.memberships.length ? (
@@ -81,7 +96,7 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
                     <p className="truncate font-medium">{item.planName}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatDate(starts)} to {formatDate(toYmd(item.endsOn))}
-                      {item.amount && <span className="whitespace-nowrap"> · ₹{Number(item.amount).toLocaleString("en-IN")}</span>}
+                      {item.amount && <span className="whitespace-nowrap"> · {formatMoney(item.amount)}</span>}
                     </p>
                   </div>
                   <Pill tone={itemStatus.tone}>{itemStatus.label}</Pill>

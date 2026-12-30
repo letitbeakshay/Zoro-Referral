@@ -19,7 +19,12 @@ export async function GET() {
       }
     })
 
-    return NextResponse.json({ members }, { status: 200 })
+    // Send links to the photos, not the photos, to keep this response small.
+    const rows = members.map((member) => ({
+      ...member,
+      avatar: member.avatar && `/api/admin/members/${member.id}/photo`,
+    }))
+    return NextResponse.json({ members: rows }, { status: 200 })
   } catch (error: any) {
     console.error('Error fetching members:', error)
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 })

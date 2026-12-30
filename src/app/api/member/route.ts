@@ -3,36 +3,28 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { PUBLIC_GYM_ID, requireStaffApi } from '@/lib/fit/auth'
 import { nextReferralCode } from '@/lib/fit/data'
+import { isSmallPhoto } from '@/lib/fit/photo'
 import { normalizePhone } from '@/lib/fit/phone'
 import { memberFormSchema } from '@/lib/validators'
 
-// GET: Lookup member by phone number or referral code
+// GET: Lookup member by phone number. There is no lookup by referral code: codes run
+// in sequence, so anyone could use one to list the gym's members.
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const phone = searchParams.get('phone')
-    const code = searchParams.get('code')
 
-    if (!phone && !code) {
-      return NextResponse.json({ error: 'Phone number or Referral Code is required' }, { status: 400 })
+    if (!phone) {
+      return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
     }
 
     // Public endpoint: return only what the referral pages show, never contact
-    // details, notes or membership dates.
-    const select = { name: true, referralCode: true, avatar: true, membershipStatus: true }
-    let member = null
-
-    if (phone) {
-      member = await prisma.member.findUnique({
-        where: { gymId_phone: { gymId: PUBLIC_GYM_ID, phone: normalizePhone(phone) ?? phone.trim() } },
-        select,
-      })
-    } else if (code) {
-      member = await prisma.member.findUnique({
-        where: { referralCode: code.trim().toUpperCase() },
-        select,
-      })
-    }
+    // details, photos, notes or membership dates.
+    const select = { name: true, referralCode: true, membershipStatus: true }
+    const member = await prisma.member.findUnique({
+      where: { gymId_phone: { gymId: PUBLIC_GYM_ID, phone: normalizePhone(phone) ?? phone.trim() } },
+      select,
+    })
 
     if (!member) {
       return NextResponse.json({ error: 'Member not found' }, { status: 404 })
@@ -65,6 +57,9 @@ export async function POST(request: Request) {
     }
 
     const { name, email, membershipId, avatar } = validation.data
+    if (avatar && !isSmallPhoto(avatar)) {
+      return NextResponse.json({ error: 'That photo is too large' }, { status: 400 })
+    }
     const phone = normalizePhone(validation.data.phone)
     if (!phone) {
       return NextResponse.json({ error: 'Enter a valid phone number' }, { status: 400 })

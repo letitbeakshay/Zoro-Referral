@@ -8,6 +8,7 @@ import { Avatar, buttonStyles, PageHeader, Pill } from "@/components/fit/ui"
 import { requireStaff } from "@/lib/fit/auth"
 import { followUpStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
 import { INTEREST } from "@/lib/fit/options"
+import { leadMessage } from "@/lib/fit/messages"
 import { displayPhone, telLink, whatsappLink } from "@/lib/fit/phone"
 import { prisma } from "@/lib/prisma"
 
@@ -21,7 +22,6 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
 
   const today = todayIn(gym.timezone)
   const status = followUpStatus(lead.followUpOn, today)
-  const message = `Hi ${lead.name}, this is ${gym.name}. Thanks for your interest in joining. When would you like to visit?`
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -39,7 +39,7 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={telLink(lead.phone)} className="flex h-12 items-center justify-center gap-2 rounded-full bg-white font-medium text-black"><Phone className="size-4.5" /> Call</a>
-          <a href={whatsappLink(lead.phone, message)} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 font-medium"><MessageCircle className="size-4.5" /> WhatsApp</a>
+          <a href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 font-medium"><MessageCircle className="size-4.5" /> WhatsApp</a>
         </div>
       </section>
 

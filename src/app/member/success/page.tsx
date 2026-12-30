@@ -22,17 +22,13 @@ function MemberSuccessContent() {
   const [avatar, setAvatar] = React.useState<string | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
 
-  // Fetch Member Avatar if exists
+  // Show the photo they just added on the registration page, kept in this tab only
   React.useEffect(() => {
-    if (code) {
-      fetch(`/api/member?code=${encodeURIComponent(code)}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.member?.avatar) {
-            setAvatar(data.member.avatar)
-          }
-        })
-        .catch((err) => console.error("Error loading avatar:", err))
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser has this
+      setAvatar(sessionStorage.getItem(`photo:${code}`))
+    } catch {
+      // Storage is blocked, so the page shows no photo
     }
   }, [code])
 

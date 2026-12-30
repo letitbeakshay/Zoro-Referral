@@ -5,6 +5,8 @@ const DAY = 86_400_000
 
 export const EXPIRING_DAYS = 10
 export const RECENTLY_EXPIRED_DAYS = 30
+/** After a WhatsApp, a member stays off the Home list for this many days. */
+export const CONTACT_PAUSE_DAYS = 3
 
 export function todayIn(timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
@@ -28,16 +30,9 @@ export function addDays(ymd: string, days: number): string {
   return toYmd(new Date(toDate(ymd).getTime() + days * DAY))
 }
 
-/** 31 Jan + 1 month is 28 Feb, not 3 March. */
-export function addMonths(ymd: string, months: number): string {
-  const [y, m, d] = ymd.split("-").map(Number)
-  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
-  return toYmd(new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))))
-}
-
-/** Last valid day of a membership: 9 Dec for 1 month runs to 8 Jan. */
-export function membershipEnd(start: string, months: number): string {
-  return addDays(addMonths(start, months), -1)
+/** Last valid day of a membership. The first day counts: 30 days from 1 June ends 30 June. */
+export function membershipEnd(start: string, days: number): string {
+  return addDays(start, days - 1)
 }
 
 export function daysBetween(from: string, to: string): number {

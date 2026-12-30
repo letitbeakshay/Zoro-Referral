@@ -1,7 +1,7 @@
 import "server-only"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { addDays, EXPIRING_DAYS, RECENTLY_EXPIRED_DAYS, toDate } from "./dates"
+import { addDays, CONTACT_PAUSE_DAYS, EXPIRING_DAYS, RECENTLY_EXPIRED_DAYS, toDate } from "./dates"
 
 type Tx = Prisma.TransactionClient
 
@@ -34,6 +34,7 @@ export const MEMBER_FILTERS = {
   all: "All",
   active: "Active",
   expiring: "Expiring soon",
+  dues: "To collect",
   lapsed: "Just expired",
   expired: "Expired earlier",
   none: "No plan",
@@ -47,6 +48,7 @@ export function memberFilterWhere(filter: MemberFilter, today: string): Prisma.M
     case "all": return {}
     case "active": return { expiresOn: { gte: now } }
     case "expiring": return { expiresOn: { gte: now, lte: toDate(addDays(today, EXPIRING_DAYS)) } }
+    case "dues": return { balanceDue: { gt: 0 } }
     case "lapsed": return { expiresOn: { gte: recent, lt: now } }
     case "expired": return { expiresOn: { lt: recent } }
     case "none": return { expiresOn: null }
@@ -55,6 +57,7 @@ export function memberFilterWhere(filter: MemberFilter, today: string): Prisma.M
 
 export const memberListSelect = {
   id: true, name: true, phone: true, membershipId: true, planName: true, expiresOn: true,
+  balanceDue: true, lastContactedOn: true,
 } satisfies Prisma.MemberSelect
 
 export async function countMembers(gymId: string, today: string) {
@@ -65,16 +68,45 @@ export async function countMembers(gymId: string, today: string) {
   return Object.fromEntries(keys.map((key, i) => [key, counts[i]])) as Record<MemberFilter, number>
 }
 
-/** Plan names this gym has used most, offered as shortcuts in the plan field. */
-export async function usualPlans(gymId: string): Promise<string[]> {
-  const rows = await prisma.membership.groupBy({
-    by: ["planName"],
-    where: { gymId },
-    _count: { planName: true },
-    orderBy: { _count: { planName: "desc" } },
-    take: 8,
+/** Members near their expiry date, or recently past it, whom nobody has messaged lately. */
+export function renewalQueueWhere(today: string): Prisma.MemberWhereInput {
+  return {
+    expiresOn: { gte: toDate(addDays(today, -RECENTLY_EXPIRED_DAYS)), lte: toDate(addDays(today, EXPIRING_DAYS)) },
+    ...notContactedLately(today),
+  }
+}
+
+export function duesQueueWhere(today: string): Prisma.MemberWhereInput {
+  return { balanceDue: { gt: 0 }, ...notContactedLately(today) }
+}
+
+function notContactedLately(today: string): Prisma.MemberWhereInput {
+  return { OR: [{ lastContactedOn: null }, { lastContactedOn: { lte: toDate(addDays(today, -CONTACT_PAUSE_DAYS)) } }] }
+}
+
+/** Adds a photo URL to each member who has one, without loading the photos themselves. */
+export async function withPhotos<T extends { id: string }>(gymId: string, members: T[]) {
+  const rows = await prisma.member.findMany({
+    where: { gymId, id: { in: members.map((m) => m.id) }, avatar: { not: null } },
+    select: { id: true },
   })
-  return rows.map((row) => row.planName)
+  const ids = new Set(rows.map((row) => row.id))
+  return members.map((m) => ({ ...m, photo: ids.has(m.id) ? `/api/admin/members/${m.id}/photo` : null }))
+}
+
+export type UsualPlan = { name: string; days: number; amount: number | null }
+
+/**
+ * The gym's most used plans, each with its usual length and price. On a tie the
+ * longer and dearer one wins: the others are often replaced plans or part payments.
+ */
+export async function usualPlans(gymId: string): Promise<UsualPlan[]> {
+  return prisma.$queryRaw<UsualPlan[]>`
+    SELECT plan_name AS name,
+           mode() WITHIN GROUP (ORDER BY ends_on - starts_on + 1 DESC)::int AS days,
+           (mode() WITHIN GROUP (ORDER BY amount DESC) FILTER (WHERE amount > 0))::float8 AS amount
+    FROM memberships WHERE gym_id = ${gymId}
+    GROUP BY plan_name ORDER BY COUNT(*) DESC, plan_name LIMIT 8`
 }
 
 // Leads --------------------------------------------------------------------

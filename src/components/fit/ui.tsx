@@ -35,8 +35,8 @@ export function Avatar({ name, src, size = "md" }: { name: string; src?: string 
         size === "lg" ? "size-16 text-xl" : "size-11 text-sm"
       )}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- stored as a data URL */}
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : initials}
+      {/* eslint-disable-next-line @next/next/no-img-element -- small private photo */}
+      {src ? <img src={src} alt="" loading="lazy" className="size-full object-cover" /> : initials}
     </span>
   )
 }
@@ -55,22 +55,27 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
   )
 }
 
-export function PersonRow({ href, name, detail, pill }: {
+export function PersonRow({ href, name, photo, detail, pill, action }: {
   href: string
   name: string
+  photo?: string | null
   detail: string
   pill: { label: string; tone: Tone }
+  action?: React.ReactNode
 }) {
   return (
-    <li>
-      <Link href={href} className="flex items-center gap-3 rounded-2xl bg-muted p-3 transition hover:bg-accent active:scale-[0.99]">
-        <Avatar name={name} />
+    <li className="flex items-center rounded-2xl bg-muted transition hover:bg-accent has-[a:first-child:active]:scale-[0.99]">
+      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+        <Avatar name={name} src={photo} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{name}</span>
-          <span className="block truncate text-sm text-muted-foreground">{detail}</span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+            <Pill tone={pill.tone}>{pill.label}</Pill>
+          </span>
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">{detail}</span>
         </span>
-        <Pill tone={pill.tone}>{pill.label}</Pill>
       </Link>
+      {action && <span className="pr-3">{action}</span>}
     </li>
   )
 }

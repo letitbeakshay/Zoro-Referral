@@ -156,6 +156,11 @@ export default function MemberPage() {
           type: "success",
           message: "Account created! Referral code generated successfully.",
         })
+        try {
+          if (avatarBase64) sessionStorage.setItem(`photo:${data.member.referralCode}`, avatarBase64)
+        } catch {
+          // Storage is blocked, so the next page shows no photo
+        }
         router.push(`/member/success?code=${data.member.referralCode}&name=${encodeURIComponent(data.member.name)}`)
       } else {
         toast({

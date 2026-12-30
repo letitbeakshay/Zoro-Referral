@@ -1,39 +1,53 @@
+import Form from "next/form"
 import Link from "next/link"
-import { LogOut } from "lucide-react"
+import { ChevronRight, LogOut, Search } from "lucide-react"
 import { SignOutButton } from "@/components/fit/SignOutButton"
 import { Empty, PersonRow, Section } from "@/components/fit/ui"
+import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { requireStaff } from "@/lib/fit/auth"
-import { countLeads, countMembers, leadFilterWhere, memberFilterWhere, memberListSelect } from "@/lib/fit/data"
-import { EXPIRING_DAYS, expiryStatus, followUpStatus, RECENTLY_EXPIRED_DAYS, todayIn } from "@/lib/fit/dates"
-import { displayPhone } from "@/lib/fit/phone"
+import { countLeads, countMembers, duesQueueWhere, leadFilterWhere, memberListSelect, renewalQueueWhere, withPhotos } from "@/lib/fit/data"
+import { CONTACT_PAUSE_DAYS, daysBetween, EXPIRING_DAYS, expiryStatus, followUpStatus, RECENTLY_EXPIRED_DAYS, todayIn, toYmd } from "@/lib/fit/dates"
+import { leadMessage, memberMessage } from "@/lib/fit/messages"
+import { formatMoney, shortMoney } from "@/lib/fit/money"
+import { displayPhone, whatsappLink } from "@/lib/fit/phone"
 import { prisma } from "@/lib/prisma"
 
 export const metadata = { title: "Home" }
+
+const SHOWN = 5
 
 export default async function HomePage() {
   const { gymId, gym } = await requireStaff()
   const today = todayIn(gym.timezone)
 
-  const [members, leads, expiring, due] = await Promise.all([
+  const [members, leads, owed, renewalQueue, dues, dueLeads] = await Promise.all([
     countMembers(gymId, today),
     countLeads(gymId, today),
+    prisma.member.aggregate({ where: { gymId }, _sum: { balanceDue: true } }),
+    prisma.member.findMany({ where: { gymId, ...renewalQueueWhere(today) }, select: memberListSelect }),
     prisma.member.findMany({
-      where: { gymId, ...memberFilterWhere("expiring", today) },
-      orderBy: [{ expiresOn: "asc" }, { name: "asc" }],
+      where: { gymId, ...duesQueueWhere(today) },
+      orderBy: [{ balanceDue: "desc" }, { id: "asc" }],
       select: memberListSelect,
-      take: 5,
-    }),
+      take: SHOWN,
+    }).then((rows) => withPhotos(gymId, rows)),
     prisma.lead.findMany({
       where: { gymId, ...leadFilterWhere("due", today) },
       orderBy: [{ followUpOn: "desc" }, { createdAt: "desc" }],
-      take: 5,
+      take: SHOWN,
     }),
   ])
+
+  // Closest to their expiry date first, whichever side of it they are on.
+  const distance = (member: { expiresOn: Date | null }) => Math.abs(daysBetween(today, toYmd(member.expiresOn!)))
+  const renewals = await withPhotos(gymId, renewalQueue.sort((a, b) => distance(a) - distance(b)).slice(0, SHOWN))
+  const totalOwed = Number(owed._sum.balanceDue ?? 0)
+  const resting = members.expiring + members.lapsed - renewalQueue.length
 
   const tiles = [
     { label: "Expiring", detail: `next ${EXPIRING_DAYS} days`, value: members.expiring, href: "/admin/members?show=expiring" },
     { label: "Expired", detail: `last ${RECENTLY_EXPIRED_DAYS} days`, value: members.lapsed, href: "/admin/members?show=lapsed" },
-    { label: "Follow-ups", detail: "due now", value: leads.due, href: "/admin/leads?show=due" },
+    { label: "To collect", detail: `${members.dues} member${members.dues === 1 ? "" : "s"}`, value: shortMoney(totalOwed), href: "/admin/members?show=dues" },
   ]
 
   return (
@@ -45,15 +59,19 @@ export default async function HomePage() {
             <LogOut className="size-4.5" />
           </SignOutButton>
         </div>
-        <Link href="/admin/members?show=active" className="block py-8 text-center">
+        <Link href="/admin/members?show=active" className="block py-7 text-center">
           <span className="block text-sm text-white/65">Active members</span>
           <span className="mt-1 block text-7xl font-medium tracking-tighter tabular-nums">{members.active}</span>
           <span className="mt-1 block text-sm text-white/65">of {members.all} in total</span>
         </Link>
+        <Form action="/admin/members" role="search" className="relative mb-2">
+          <Search className="pointer-events-none absolute top-3.5 left-4 size-5 text-white/65" />
+          <input type="search" name="q" aria-label="Find a member" placeholder="Find a member" autoComplete="off" className="h-12 w-full rounded-full border border-white/12 bg-white/10 pr-4 pl-12 text-base outline-none placeholder:text-white/65 focus:border-white/60" />
+        </Form>
         <div className="grid grid-cols-3 gap-2">
           {tiles.map((tile) => (
-            <Link key={tile.label} href={tile.href} className="rounded-3xl border border-white/12 bg-white/6 p-3 transition hover:bg-white/12 min-[400px]:p-4">
-              <span className="block text-3xl font-medium tracking-tight tabular-nums">{tile.value}</span>
+            <Link key={tile.label} href={tile.href} className="min-w-0 rounded-3xl border border-white/12 bg-white/6 p-3 transition hover:bg-white/12 min-[400px]:p-4">
+              <span className="block text-2xl font-medium tracking-tight tabular-nums min-[360px]:text-3xl">{tile.value}</span>
               <span className="mt-2 block text-sm font-medium">{tile.label}</span>
               <span className="block text-xs text-white/65">{tile.detail}</span>
             </Link>
@@ -61,31 +79,82 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <Section title="Renewals coming up" href="/admin/members?show=expiring">
-          {expiring.length ? (
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+        <Section title={`Renewals to chase${renewalQueue.length ? ` (${renewalQueue.length})` : ""}`} href="/admin/members?show=expiring">
+          {renewals.length ? (
             <ul className="space-y-2">
-              {expiring.map((member) => (
-                <PersonRow key={member.id} href={`/admin/members/${member.id}`} name={member.name} detail={member.planName ?? ""} pill={expiryStatus(member.expiresOn, today)} />
+              {renewals.map((member) => (
+                <PersonRow
+                  key={member.id}
+                  href={`/admin/members/${member.id}`}
+                  name={member.name}
+                  photo={member.photo}
+                  detail={member.planName ?? ""}
+                  pill={expiryStatus(member.expiresOn, today)}
+                  action={<WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}
+                />
               ))}
             </ul>
           ) : (
-            <Empty title={`Nobody expires in the next ${EXPIRING_DAYS} days`} />
+            <Empty title="No renewals to chase" />
+          )}
+          {resting > 0 && (
+            <p className="text-sm text-muted-foreground">{resting} messaged already. They return here after {CONTACT_PAUSE_DAYS} days if they haven&apos;t renewed.</p>
           )}
         </Section>
+
+        {members.dues > 0 && (
+          <Section title={`${formatMoney(totalOwed)} to collect`} href="/admin/members?show=dues">
+            {dues.length ? (
+              <ul className="space-y-2">
+                {dues.map((member) => (
+                  <PersonRow
+                    key={member.id}
+                    href={`/admin/members/${member.id}`}
+                    name={member.name}
+                    photo={member.photo}
+                    detail={member.planName ?? displayPhone(member.phone)}
+                    pill={{ label: `Owes ${formatMoney(member.balanceDue)}`, tone: "warn" }}
+                    action={<WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <Empty title="Everyone has been reminded" />
+            )}
+          </Section>
+        )}
+
         <Section title="Leads to call" href="/admin/leads?show=due">
-          {due.length ? (
+          {dueLeads.length ? (
             <ul className="space-y-2">
-              {due.map((lead) => (
-                <PersonRow key={lead.id} href={`/admin/leads/${lead.id}`} name={lead.name} detail={`${displayPhone(lead.phone)} · ${lead.source}`} pill={followUpStatus(lead.followUpOn, today)} />
+              {dueLeads.map((lead) => (
+                <PersonRow
+                  key={lead.id}
+                  href={`/admin/leads/${lead.id}`}
+                  name={lead.name}
+                  detail={`${displayPhone(lead.phone)} · ${lead.source}`}
+                  pill={followUpStatus(lead.followUpOn, today)}
+                  action={<WhatsAppButton name={lead.name} href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} />}
+                />
               ))}
             </ul>
           ) : (
-            <Empty title="No follow-ups due">
+            <Empty title={leads.open ? "No follow-ups due" : "No leads yet"}>
               <Link href="/admin/leads/new" className="underline underline-offset-4">Add a lead</Link>
             </Empty>
           )}
         </Section>
+
+        {members.expired > 0 && (
+          <Section title="Win back">
+            <Link href="/admin/members?show=expired" className="flex items-center gap-4 rounded-3xl bg-muted p-5 transition hover:bg-accent">
+              <span className="text-4xl font-medium tracking-tight tabular-nums">{members.expired}</span>
+              <span className="min-w-0 flex-1 text-sm text-muted-foreground">past members left over {RECENTLY_EXPIRED_DAYS} days ago. Invite them back on WhatsApp.</span>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+            </Link>
+          </Section>
+        )}
       </div>
     </div>
   )

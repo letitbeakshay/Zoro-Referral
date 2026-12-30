@@ -88,6 +88,9 @@ model Member {
   dateOfBirth      DateTime?    @map("date_of_birth") @db.Date
   joinedOn         DateTime?    @map("joined_on") @db.Date
   notes            String?
+  bloodGroup       String?      @map("blood_group")
+  balanceDue       Decimal      @default(0) @map("balance_due") @db.Decimal(10, 2)
+  lastContactedOn  DateTime?    @map("last_contacted_on") @db.Date
   // Copied from the membership that ends last, so lists can filter and sort on
   // expiry. Only syncMemberExpiry() in src/lib/fit/data.ts writes these.
   planName         String?      @map("plan_name")

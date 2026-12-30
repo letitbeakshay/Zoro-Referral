@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 import { updateMember } from "@/app/admin/actions"
 import { ActionForm } from "@/components/fit/ActionForm"
 import { MemberBasics, MemberExtras } from "@/components/fit/MemberFields"
-import { PageHeader } from "@/components/fit/ui"
+import { Field, PageHeader } from "@/components/fit/ui"
 import { requireStaff } from "@/lib/fit/auth"
 import { prisma } from "@/lib/prisma"
 
@@ -18,6 +18,7 @@ export default async function EditMemberPage({ params }: PageProps<"/admin/membe
       <PageHeader title="Edit member" back={`/admin/members/${id}`} />
       <ActionForm action={updateMember.bind(null, id)} submitLabel="Save changes">
         <MemberBasics member={member} />
+        <Field label="Still to pay" hint="₹" name="balanceDue" inputMode="decimal" defaultValue={Number(member.balanceDue) || ""} placeholder="0" autoComplete="off" />
         <MemberExtras member={member} />
       </ActionForm>
     </div>

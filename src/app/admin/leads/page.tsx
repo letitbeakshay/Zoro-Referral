@@ -2,12 +2,14 @@ import Link from "next/link"
 import { Plus } from "lucide-react"
 import type { Prisma } from "@prisma/client"
 import { SearchBox } from "@/components/fit/SearchBox"
+import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { buttonStyles, Empty, FilterChips, PageHeader, PersonRow } from "@/components/fit/ui"
 import { requireStaff } from "@/lib/fit/auth"
 import { countLeads, LEAD_FILTERS, leadFilterWhere, searchTerms, type LeadFilter } from "@/lib/fit/data"
 import { followUpStatus, todayIn } from "@/lib/fit/dates"
 import { INTEREST } from "@/lib/fit/options"
-import { displayPhone } from "@/lib/fit/phone"
+import { leadMessage } from "@/lib/fit/messages"
+import { displayPhone, whatsappLink } from "@/lib/fit/phone"
 import { prisma } from "@/lib/prisma"
 
 export const metadata = { title: "Leads" }
@@ -64,6 +66,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
                   : lead.status === "lost" ? { label: "Not interested", tone: "plain" }
                   : followUpStatus(lead.followUpOn, today)
                 }
+                action={lead.status === "open" && <WhatsAppButton name={lead.name} href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} />}
               />
             ))}
           </ul>

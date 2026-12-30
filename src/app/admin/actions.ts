@@ -9,7 +9,7 @@ import { requireStaff, type Staff } from "@/lib/fit/auth"
 import { nextReferralCode, syncMemberExpiry } from "@/lib/fit/data"
 import { isYmd, toDate, todayIn } from "@/lib/fit/dates"
 import { normalizePhone } from "@/lib/fit/phone"
-import { LEAD_SOURCES } from "@/lib/fit/options"
+import { BLOOD_GROUPS, LEAD_SOURCES } from "@/lib/fit/options"
 
 export type ActionResult = { error: string; field?: string } | void
 
@@ -31,6 +31,11 @@ const phone = z.string().transform((v, ctx) => {
   }
   return normalized
 })
+const money = z
+  .string()
+  .trim()
+  .refine((v) => /^(\d{1,8}(\.\d{1,2})?)?$/.test(v), "Enter the amount as a number")
+  .transform((v) => (v ? new Prisma.Decimal(v) : null))
 const name = z.string().trim().min(2, "Enter the person's name").max(80, "That name is too long")
 
 const leadSchema = z.object({
@@ -50,7 +55,14 @@ const memberSchema = z.object({
   gender: z.enum(["", "male", "female", "other"]).transform((v) => v || null),
   dateOfBirth: optionalDate,
   joinedOn: optionalDate,
+  bloodGroup: z
+    .string()
+    .refine((v) => v === "" || BLOOD_GROUPS.includes(v), "Choose a blood group")
+    .transform((v) => v || null),
   notes: optionalText(1000),
+})
+const memberEditSchema = memberSchema.extend({
+  balanceDue: money.transform((v) => v ?? new Prisma.Decimal(0)),
 })
 
 const membershipSchema = z
@@ -58,11 +70,8 @@ const membershipSchema = z
     planName: z.string().trim().min(1, "Enter the plan name").max(60),
     startsOn: requiredDate,
     endsOn: requiredDate,
-    amount: z
-      .string()
-      .trim()
-      .refine((v) => /^(\d{1,8}(\.\d{1,2})?)?$/.test(v), "Enter the amount as a number")
-      .transform((v) => (v ? new Prisma.Decimal(v) : null)),
+    amount: money,
+    due: money.transform((v) => v ?? new Prisma.Decimal(0)),
   })
   .refine((v) => v.endsOn >= v.startsOn, {
     message: "The end date is before the start date",
@@ -169,6 +178,7 @@ export async function createMember(leadId: string | null, form: FormData): Promi
   const withPlan = form.get("withPlan") === "on"
   const plan = withPlan ? parse(membershipSchema, form) : null
   if (plan?.failure) return plan.failure
+  const { due, ...membership } = plan?.data ?? { due: undefined }
 
   let memberId: string
   try {
@@ -176,13 +186,14 @@ export async function createMember(leadId: string | null, form: FormData): Promi
       const member = await tx.member.create({
         data: {
           ...data,
+          balanceDue: due,
           joinedOn: data.joinedOn ?? plan?.data?.startsOn ?? toDate(todayIn(staff.gym.timezone)),
           gymId: staff.gymId,
           referralCode: await nextReferralCode(tx),
         },
       })
-      if (plan?.data) {
-        await tx.membership.create({ data: { ...plan.data, gymId: staff.gymId, memberId: member.id } })
+      if ("planName" in membership) {
+        await tx.membership.create({ data: { ...membership, gymId: staff.gymId, memberId: member.id } })
         await syncMemberExpiry(tx, member.id)
       }
       if (leadId) {
@@ -204,11 +215,19 @@ export async function createMember(leadId: string | null, form: FormData): Promi
 
 export async function updateMember(id: string, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff()
-  const { data, failure } = parse(memberSchema, form)
+  const { data, failure } = parse(memberEditSchema, form)
   if (failure) return failure
   try {
-    const { count } = await prisma.member.updateMany({ where: { id, gymId: staff.gymId }, data })
-    if (!count) return { error: "This member no longer exists" }
+    const found = await prisma.$transaction(async (tx) => {
+      const before = await tx.member.findFirst({ where: { id, gymId: staff.gymId }, select: { balanceDue: true } })
+      if (!before) return false
+      await tx.member.update({ where: { id }, data })
+      if (!before.balanceDue.equals(data.balanceDue)) {
+        await audit(tx, staff, "BALANCE_EDIT", `Balance for ${data.name} changed from ₹${before.balanceDue} to ₹${data.balanceDue}`)
+      }
+      return true
+    })
+    if (!found) return { error: "This member no longer exists" }
   } catch (error) {
     if (isDuplicate(error)) return PHONE_TAKEN
     throw error
@@ -225,7 +244,9 @@ export async function addMembership(memberId: string, form: FormData): Promise<A
   const found = await prisma.$transaction(async (tx) => {
     const member = await tx.member.findFirst({ where: { id: memberId, gymId: staff.gymId } })
     if (!member) return false
-    await tx.membership.create({ data: { ...data, gymId: staff.gymId, memberId } })
+    const { due, ...membership } = data
+    await tx.membership.create({ data: { ...membership, gymId: staff.gymId, memberId } })
+    await tx.member.update({ where: { id: memberId }, data: { balanceDue: { increment: due } } })
     await syncMemberExpiry(tx, memberId)
     await audit(tx, staff, "MEMBERSHIP_ADD", `${data.planName} added for ${member.name}`)
     return true
@@ -233,6 +254,38 @@ export async function addMembership(memberId: string, form: FormData): Promise<A
   if (!found) return { error: "This member no longer exists" }
   revalidatePath("/admin", "layout")
   redirect(`/admin/members/${memberId}`)
+}
+
+export async function recordPayment(memberId: string, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(z.object({ paid: money }), form)
+  if (failure) return failure
+  const paid = data.paid
+  if (!paid?.gt(0)) return { error: "Enter the amount they paid", field: "paid" }
+
+  const saved = await prisma.$transaction(async (tx) => {
+    // The balance check is part of the update, so a double tap can't take it below zero.
+    const { count } = await tx.member.updateMany({
+      where: { id: memberId, gymId: staff.gymId, balanceDue: { gte: paid } },
+      data: { balanceDue: { decrement: paid } },
+    })
+    if (!count) return false
+    const member = await tx.member.findUniqueOrThrow({ where: { id: memberId }, select: { name: true, balanceDue: true } })
+    await audit(tx, staff, "PAYMENT", `₹${paid} received from ${member.name}, ₹${member.balanceDue} left`)
+    return true
+  })
+  if (!saved) return { error: "That is more than they owe", field: "paid" }
+  revalidatePath("/admin", "layout")
+}
+
+/** Notes that a member was messaged today, which rests them on the Home list. */
+export async function logContact(memberId: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.member.updateMany({
+    where: { id: memberId, gymId: staff.gymId },
+    data: { lastContactedOn: toDate(todayIn(staff.gym.timezone)) },
+  })
+  revalidatePath("/admin", "layout")
 }
 
 export async function deleteMembership(id: string): Promise<ActionResult> {

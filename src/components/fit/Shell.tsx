@@ -26,8 +26,8 @@ function AddMenu({ children }: { children: React.ReactNode }) {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-        <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 bottom-0 z-50 rounded-t-[2rem] bg-background p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-96 md:-translate-1/2 md:rounded-[2rem] md:pb-5">
+        <Dialog.Overlay className="fit-fade fixed inset-0 z-40 bg-black/50" />
+        <Dialog.Content aria-describedby={undefined} className="fit-sheet fixed inset-x-0 bottom-0 z-50 rounded-t-[2rem] bg-background p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:w-96 md:-translate-1/2 md:rounded-[2rem] md:pb-5">
           <Dialog.Title className="mb-4 text-lg font-semibold tracking-tight">Add</Dialog.Title>
           <div className="space-y-2">
             {ADD_OPTIONS.map(({ label, detail, href, icon: Icon }) => (

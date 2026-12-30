@@ -1,9 +1,9 @@
 import type { Member } from "@prisma/client"
 import { toYmd } from "@/lib/fit/dates"
-import { GENDERS } from "@/lib/fit/options"
+import { BLOOD_GROUPS, GENDERS } from "@/lib/fit/options"
 import { Choice, Field, TextArea } from "./ui"
 
-type Values = Partial<Pick<Member, "name" | "phone" | "email" | "membershipId" | "gender" | "dateOfBirth" | "joinedOn" | "notes">>
+type Values = Partial<Pick<Member, "name" | "phone" | "email" | "membershipId" | "gender" | "dateOfBirth" | "joinedOn" | "bloodGroup" | "notes">>
 
 export function MemberBasics({ member }: { member?: Values }) {
   return (
@@ -24,6 +24,7 @@ export function MemberExtras({ member }: { member?: Values }) {
         <Field label="Date of birth" hint="optional" name="dateOfBirth" type="date" defaultValue={member?.dateOfBirth ? toYmd(member.dateOfBirth) : ""} />
         <Field label="Joined on" hint="optional" name="joinedOn" type="date" defaultValue={member?.joinedOn ? toYmd(member.joinedOn) : ""} />
       </div>
+      <Choice label="Blood group" name="bloodGroup" defaultValue={member?.bloodGroup ?? ""} options={{ ...Object.fromEntries(BLOOD_GROUPS.map((group) => [group, group])), "": "Not set" }} />
       <TextArea label="Notes" hint="optional" name="notes" defaultValue={member?.notes ?? ""} placeholder="Injuries, goals, emergency contact" />
     </>
   )

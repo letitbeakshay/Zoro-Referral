@@ -36,7 +36,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       isValid: true,
-      referrerName: member.name,
+      // First name only: codes run in sequence, so anyone can try them.
+      referrerName: member.name.trim().split(/\s+/)[0],
       discountAmount: settings?.couponDiscountAmount || 500,
       rewardAmount: settings?.couponRewardAmount || 500,
       minPlan: settings?.couponMinPlan || 'quarterly',
