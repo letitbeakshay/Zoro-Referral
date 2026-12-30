@@ -1,0 +1,23 @@
+# Supabase pauses a free project after about a week without activity. Vercel Cron
+# already visits the database every day (vercel.json). This is an independent
+# second visit every third day, in case that one stops. If the database can't be
+# reached, the run fails and GitHub emails whoever last edited the schedule.
+name: Keep database awake
+
+on:
+  schedule:
+    - cron: "17 15 */3 * *" # about 8:47 pm in India, every third day
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Visit the database and sign-in service
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            --retry 4 --retry-delay 20 --retry-all-errors \
+            https://zoro-fitness.vercel.app/api/keep-alive
