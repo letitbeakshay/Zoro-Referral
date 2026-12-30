@@ -23,10 +23,9 @@ export default async function HomePage() {
   const { gymId, gym } = await requireStaff()
   const today = todayIn(gym.timezone)
 
-  const [members, leads, owed, renewalQueue, dues, dueLeads, months] = await Promise.all([
+  const [members, leads, renewalQueue, dues, dueLeads, months] = await Promise.all([
     countMembers(gymId, today),
     countLeads(gymId, today),
-    prisma.member.aggregate({ where: { gymId }, _sum: { balanceDue: true } }),
     prisma.member.findMany({ where: { gymId, ...renewalQueueWhere(today) }, select: memberListSelect }),
     prisma.member.findMany({
       where: { gymId, ...duesQueueWhere(today) },
@@ -46,7 +45,7 @@ export default async function HomePage() {
   // Closest to their expiry date first, whichever side of it they are on.
   const distance = (member: { expiresOn: Date | null }) => Math.abs(daysBetween(today, toYmd(member.expiresOn!)))
   const renewals = await withPhotos(gymId, renewalQueue.sort((a, b) => distance(a) - distance(b)).slice(0, SHOWN))
-  const totalOwed = Number(owed._sum.balanceDue ?? 0)
+  const totalOwed = members.owed
   const resting = members.expiring + members.lapsed - renewalQueue.length
 
   const tiles = [

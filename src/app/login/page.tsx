@@ -3,9 +3,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Lock, Mail, Dumbbell, ShieldAlert, ArrowLeft } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
+import { Lock, Mail, Dumbbell, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,6 +30,7 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
+      const { createClient } = await import("@/lib/supabase/client")
       const supabase = createClient()
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -44,11 +43,8 @@ export default function LoginPage() {
           message: error.message || "Invalid login credentials.",
         })
       } else if (data.session) {
-        // Wait briefly for middleware cookies to register, then redirect
-        setTimeout(() => {
-          router.replace("/admin/dashboard")
-          router.refresh()
-        }, 800)
+        router.replace("/admin/dashboard")
+        router.refresh()
       }
     } catch (err: any) {
       console.error("Login exception:", err)
@@ -65,9 +61,6 @@ export default function LoginPage() {
     <div data-fit className="flex flex-col min-h-screen bg-background">
       {/* Header */}
       <header className="px-6 py-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
-        <Link href="/" className="mr-4 p-2 rounded-lg hover:bg-muted transition-colors">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
         <span className="font-bold text-lg tracking-tight">Zoro Fit</span>
       </header>
 

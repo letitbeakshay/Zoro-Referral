@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Zoro Gym | Bring a Friend Referral Program",
-  description: "Refer your friends to Zoro Gym, earn 1-month extensions or credits, and help them save on quarterly or annual memberships.",
+  title: "Zoro Fit",
+  description: "Leads, members, renewals and payments for your gym.",
+  openGraph: { title: "Zoro Fit", description: "Leads, members, renewals and payments for your gym.", siteName: "Zoro Fit", type: "website" },
 }
 
 export default function RootLayout({

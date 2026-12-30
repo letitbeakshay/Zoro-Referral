@@ -2,6 +2,7 @@ import { ViewTransition } from "react"
 import Link from "next/link"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { LinkPending } from "./LinkPending"
 import type { Tone } from "@/lib/fit/dates"
 
 const TONES: Record<Tone, string> = {
@@ -69,7 +70,8 @@ export function PersonRow({ href, name, photo, detail, pill, action, morph }: {
   const avatar = <Avatar name={name} src={photo} />
   return (
     <li className="flex items-center rounded-2xl bg-muted transition hover:bg-accent has-[a:first-child:active]:scale-[0.99]">
-      <Link href={href} transitionTypes={["nav-forward"]} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+      <Link href={href} transitionTypes={["nav-forward"]} className="relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+        <LinkPending />
         {morph ? <ViewTransition name={morph} share="morph" default="none">{avatar}</ViewTransition> : avatar}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">

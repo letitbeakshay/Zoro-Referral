@@ -16,11 +16,13 @@ export type Staff = {
 
 const getSession = cache(async (): Promise<{ signedIn: boolean; staff: Staff | null }> => {
   const supabase = await createClient()
-  const { data } = await supabase.auth.getUser()
-  if (!data.user) return { signedIn: false, staff: null }
+  // Checks the token's signature here instead of asking Supabase on every request.
+  // Access itself still comes from gym_staff below, so removing a row works at once.
+  const { data } = await supabase.auth.getClaims()
+  if (!data?.claims.sub) return { signedIn: false, staff: null }
 
   const staff = await prisma.gymStaff.findUnique({
-    where: { userId: data.user.id },
+    where: { userId: data.claims.sub },
     select: { email: true, gymId: true, gym: { select: { name: true, timezone: true } } },
   })
   return { signedIn: true, staff }

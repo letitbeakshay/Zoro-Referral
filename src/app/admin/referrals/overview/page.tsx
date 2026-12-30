@@ -19,7 +19,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/toast"
-import { DashboardCharts } from "@/components/DashboardCharts"
+import dynamic from "next/dynamic"
+
+const DashboardCharts = dynamic(() => import("@/components/DashboardCharts").then((mod) => mod.DashboardCharts), { ssr: false })
 
 interface Stats {
   totalMembers: number

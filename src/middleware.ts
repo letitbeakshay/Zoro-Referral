@@ -45,10 +45,9 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Get current user session
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Verifies the token locally, and refreshes the session when it has expired
+  const { data } = await supabase.auth.getClaims()
+  const user = data?.claims
 
   // Protect admin routes
   if (request.nextUrl.pathname.startsWith('/admin')) {

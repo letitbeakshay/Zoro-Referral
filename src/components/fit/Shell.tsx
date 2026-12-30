@@ -58,7 +58,7 @@ export function Shell({ gymName, email, newReferrals, children }: {
   const tab = ({ label, href, icon: Icon }: (typeof LINKS)[number]) => {
     const active = pathname.startsWith(href)
     return (
-      <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn("relative flex h-13 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium transition", active ? "bg-white/15 text-white" : "text-white/65")}>
+      <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn("relative flex h-13 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium transition", active ? "bg-white/15 text-white" : "text-white/65")}>
         <Icon className="size-5" />
         {label}
         {label === "Referrals" && newReferrals > 0 && (
@@ -84,7 +84,7 @@ export function Shell({ gymName, email, newReferrals, children }: {
           {LINKS.map(({ label, href, icon: Icon }) => {
             const active = pathname.startsWith(href)
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn("flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-medium transition", active ? "bg-white/15" : "text-white/65 hover:bg-white/5 hover:text-white")}>
+              <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn("flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-medium transition", active ? "bg-white/15" : "text-white/65 hover:bg-white/5 hover:text-white")}>
                 <Icon className="size-5" />
                 <span className="flex-1">{label}</span>
                 {label === "Referrals" && newReferrals > 0 && (

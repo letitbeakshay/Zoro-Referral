@@ -110,7 +110,7 @@ export default function AdminSettingsPage() {
   // Generate Standee QR code drawn on canvas
   React.useEffect(() => {
     if (!loading && canvasRef.current) {
-      const appUrl = window.location.origin || "http://localhost:3000"
+      const appUrl = `${window.location.origin || "http://localhost:3000"}/refer`
       
       QRCode.toCanvas(
         canvasRef.current,
@@ -191,7 +191,7 @@ export default function AdminSettingsPage() {
 
   // Print Standee Trigger
   const handlePrintStandee = () => {
-    const appUrl = window.location.origin || "http://localhost:3000"
+    const appUrl = `${window.location.origin || "http://localhost:3000"}/refer`
     
     // Open a new print window and inject beautifully structured standee
     const printWindow = window.open("", "_blank")

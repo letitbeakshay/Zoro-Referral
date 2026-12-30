@@ -183,7 +183,7 @@ export default function MemberPage() {
     <div className="flex flex-col min-h-screen bg-linear-to-b from-background to-emerald-50/5 dark:to-emerald-950/2">
       {/* Header */}
       <header className="px-6 py-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
-        <Link href="/" className="mr-4 p-2 rounded-lg hover:bg-muted transition-colors">
+        <Link href="/refer" className="mr-4 p-2 rounded-lg hover:bg-muted transition-colors">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <span className="font-bold text-lg tracking-tight">

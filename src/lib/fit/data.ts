@@ -60,12 +60,21 @@ export const memberListSelect = {
   balanceDue: true, lastContactedOn: true,
 } satisfies Prisma.MemberSelect
 
+/** One query for every filter's count. Keep the conditions in step with memberFilterWhere(). */
 export async function countMembers(gymId: string, today: string) {
-  const keys = Object.keys(MEMBER_FILTERS) as MemberFilter[]
-  const counts = await Promise.all(
-    keys.map((key) => prisma.member.count({ where: { gymId, ...memberFilterWhere(key, today) } }))
-  )
-  return Object.fromEntries(keys.map((key, i) => [key, counts[i]])) as Record<MemberFilter, number>
+  const soon = addDays(today, EXPIRING_DAYS)
+  const recent = addDays(today, -RECENTLY_EXPIRED_DAYS)
+  const [row] = await prisma.$queryRaw<(Record<MemberFilter, number> & { owed: number })[]>`
+    SELECT COUNT(*)::int AS "all",
+           (COUNT(*) FILTER (WHERE expires_on >= ${today}::date))::int AS active,
+           (COUNT(*) FILTER (WHERE expires_on BETWEEN ${today}::date AND ${soon}::date))::int AS expiring,
+           (COUNT(*) FILTER (WHERE balance_due > 0))::int AS dues,
+           (COUNT(*) FILTER (WHERE expires_on >= ${recent}::date AND expires_on < ${today}::date))::int AS lapsed,
+           (COUNT(*) FILTER (WHERE expires_on < ${recent}::date))::int AS expired,
+           (COUNT(*) FILTER (WHERE expires_on IS NULL))::int AS none,
+           COALESCE(SUM(balance_due), 0)::float8 AS owed
+    FROM members WHERE gym_id = ${gymId}`
+  return row
 }
 
 /** Members near their expiry date, or recently past it, whom nobody has messaged lately. */
@@ -139,11 +148,13 @@ export function leadFilterWhere(filter: LeadFilter, today: string): Prisma.LeadW
 }
 
 export async function countLeads(gymId: string, today: string) {
-  const keys = Object.keys(LEAD_FILTERS) as LeadFilter[]
-  const counts = await Promise.all(
-    keys.map((key) => prisma.lead.count({ where: { gymId, ...leadFilterWhere(key, today) } }))
-  )
-  return Object.fromEntries(keys.map((key, i) => [key, counts[i]])) as Record<LeadFilter, number>
+  const [row] = await prisma.$queryRaw<Record<LeadFilter, number>[]>`
+    SELECT (COUNT(*) FILTER (WHERE status = 'open'))::int AS open,
+           (COUNT(*) FILTER (WHERE status = 'open' AND follow_up_on <= ${today}::date))::int AS due,
+           (COUNT(*) FILTER (WHERE status = 'converted'))::int AS converted,
+           (COUNT(*) FILTER (WHERE status = 'lost'))::int AS lost
+    FROM leads WHERE gym_id = ${gymId}`
+  return row
 }
 
 /** Matches names, member IDs, and phone numbers typed with spaces or +91. */

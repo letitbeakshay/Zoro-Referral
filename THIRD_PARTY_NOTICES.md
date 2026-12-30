@@ -4,7 +4,7 @@ Parts of the Zoro Fit interface are adapted from these projects.
 
 ## beUI
 
-Used in `src/components/fit/AnimatedNumber.tsx`. https://beui.dev
+Counting behaviour in `src/components/fit/AnimatedNumber.tsx`. https://beui.dev
 
 ```
 MIT License

@@ -2,7 +2,6 @@
 // Adapted from beUI (MIT, see THIRD_PARTY_NOTICES.md): beui.dev/components/motion/number/animated
 
 import * as React from "react"
-import { animate, useReducedMotion } from "framer-motion"
 import { formatMoney, shortMoney } from "@/lib/fit/money"
 
 const FORMATS = {
@@ -10,6 +9,8 @@ const FORMATS = {
   money: (n: number) => formatMoney(Math.round(n)),
   shortMoney: (n: number) => shortMoney(Math.round(n)),
 }
+
+const DURATION = 800
 
 /** The value each number last showed, kept while the app is open. */
 const lastShown = new Map<string, number>()
@@ -24,18 +25,20 @@ export function AnimatedNumber({ id, value, format = "count" }: {
   format?: keyof typeof FORMATS
 }) {
   const [display, setDisplay] = React.useState(() => lastShown.get(id) ?? value)
-  const reduce = useReducedMotion()
 
   React.useEffect(() => {
     const from = lastShown.get(id) ?? value
     lastShown.set(id, value)
-    const controls = animate(from, value, {
-      duration: reduce || from === value ? 0 : 0.8,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: setDisplay,
+    const still = from === value || matchMedia("(prefers-reduced-motion: reduce)").matches
+    const start = performance.now()
+    // A plain frame loop: the animation library would add 20 KB to every screen.
+    let frame = requestAnimationFrame(function tick(now) {
+      const progress = still ? 1 : Math.min(Math.max(now - start, 0) / DURATION, 1)
+      setDisplay(progress === 1 ? value : from + (value - from) * (1 - Math.pow(2, -10 * progress)))
+      if (progress < 1) frame = requestAnimationFrame(tick)
     })
-    return () => controls.stop()
-  }, [id, value, reduce])
+    return () => cancelAnimationFrame(frame)
+  }, [id, value])
 
   // Exact once it settles, so paise are never rounded away.
   if (display === value && format === "money") return <span className="tabular-nums">{formatMoney(value)}</span>

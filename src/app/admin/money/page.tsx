@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react"
 import { deletePayment } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
 import { AnimatedNumber } from "@/components/fit/AnimatedNumber"
-import { MoneyChart } from "@/components/fit/MoneyChart"
+import { LazyMoneyChart } from "@/components/fit/LazyMoneyChart"
 import { Screen } from "@/components/fit/Screen"
 import { Avatar, Empty, PageHeader, Section } from "@/components/fit/ui"
 import { requireStaff } from "@/lib/fit/auth"
@@ -51,7 +51,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
           </div>
           {step(index + 1, "Next month", <ChevronRight className="size-5" />)}
         </div>
-        <MoneyChart data={months} selected={month} />
+        <LazyMoneyChart data={months} selected={month} />
       </section>
 
       <Section title={`Payments${payments.length ? ` (${payments.length})` : ""}`}>

@@ -41,7 +41,7 @@ function GuestThankYouContent() {
             </div>
 
             <div className="pt-2">
-              <Link href="/">
+              <Link href="/refer">
                 <Button className="w-full rounded-xl">
                   <Home className="h-4 w-4 mr-2" />
                   Back to Home

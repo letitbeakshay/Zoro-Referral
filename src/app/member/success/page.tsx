@@ -46,7 +46,7 @@ function MemberSuccessContent() {
   React.useEffect(() => {
     if (code && canvasRef.current) {
       const appUrl = window.location.origin || "http://localhost:3000"
-      const referralLink = `${appUrl}?ref=${code}`
+      const referralLink = `${appUrl}/refer?ref=${code}`
 
       QRCode.toCanvas(
         canvasRef.current,
@@ -90,7 +90,7 @@ function MemberSuccessContent() {
 
   const handleWhatsAppShare = () => {
     const appUrl = window.location.origin || "http://localhost:3000"
-    const referralLink = `${appUrl}?ref=${code}`
+    const referralLink = `${appUrl}/refer?ref=${code}`
     
     const shareText = `Hi!
 I have been working out at Zoro Gym.
