@@ -1,3 +1,4 @@
+import { ViewTransition } from "react"
 import Link from "next/link"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -45,7 +46,7 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
   return (
     <header className="flex min-h-11 items-center gap-3">
       {back && (
-        <Link href={back} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent">
+        <Link href={back} transitionTypes={["nav-back"]} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent">
           <ArrowLeft className="size-5" />
         </Link>
       )}
@@ -55,18 +56,21 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
   )
 }
 
-export function PersonRow({ href, name, photo, detail, pill, action }: {
+export function PersonRow({ href, name, photo, detail, pill, action, morph }: {
   href: string
   name: string
   photo?: string | null
   detail: string
   pill: { label: string; tone: Tone }
   action?: React.ReactNode
+  /** Names the photo so it glides into the same name on the next page. Must be unique on the page. */
+  morph?: string
 }) {
+  const avatar = <Avatar name={name} src={photo} />
   return (
     <li className="flex items-center rounded-2xl bg-muted transition hover:bg-accent has-[a:first-child:active]:scale-[0.99]">
-      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
-        <Avatar name={name} src={photo} />
+      <Link href={href} transitionTypes={["nav-forward"]} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+        {morph ? <ViewTransition name={morph} share="morph" default="none">{avatar}</ViewTransition> : avatar}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-medium">{name}</span>

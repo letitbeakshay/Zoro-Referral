@@ -109,6 +109,20 @@ export async function usualPlans(gymId: string): Promise<UsualPlan[]> {
     GROUP BY plan_name ORDER BY COUNT(*) DESC, plan_name LIMIT 8`
 }
 
+// Money --------------------------------------------------------------------
+
+export type MonthTotal = { month: string; total: number }
+
+/** Money received in each of the last 12 months, oldest first, as "YYYY-MM". */
+export async function monthlyMoney(gymId: string, today: string): Promise<MonthTotal[]> {
+  return prisma.$queryRaw<MonthTotal[]>`
+    SELECT to_char(m, 'YYYY-MM') AS month, COALESCE(SUM(p.amount), 0)::float8 AS total
+    FROM generate_series(date_trunc('month', ${today}::date::timestamp) - interval '11 months',
+                         date_trunc('month', ${today}::date::timestamp), interval '1 month') AS m
+    LEFT JOIN payments p ON p.gym_id = ${gymId} AND p.paid_on >= m::date AND p.paid_on < (m + interval '1 month')::date
+    GROUP BY m ORDER BY m`
+}
+
 // Leads --------------------------------------------------------------------
 
 export const LEAD_FILTERS = {

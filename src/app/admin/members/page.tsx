@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client"
 import { SearchBox } from "@/components/fit/SearchBox"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { buttonStyles, Empty, FilterChips, PageHeader, PersonRow } from "@/components/fit/ui"
+import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { countMembers, MEMBER_FILTERS, memberFilterWhere, memberListSelect, searchTerms, withPhotos, type MemberFilter } from "@/lib/fit/data"
 import { expiryStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
@@ -53,7 +54,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   const more = new URLSearchParams({ show, ...(query ? { q: query } : {}), limit: String(limit + PAGE) })
 
   return (
-    <div className="space-y-4">
+    <Screen className="space-y-4">
       <PageHeader title="Members" action={<Link href="/admin/members/new" className={`${buttonStyles.primary} h-11 px-4`}><Plus className="size-4.5" /> Add</Link>} />
       <SearchBox basePath="/admin/members" show={show} query={query} placeholder="Name, phone or member ID" />
       <FilterChips basePath="/admin/members" filters={MEMBER_FILTERS} counts={counts} current={show} query={query} />
@@ -66,6 +67,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
                 href={`/admin/members/${member.id}`}
                 name={member.name}
                 photo={member.photo}
+                morph={`member-${member.id}`}
                 detail={reachOut && member.lastContactedOn ? `Messaged ${formatDate(toYmd(member.lastContactedOn))}` : member.expiresOn ? `${member.planName} · ${formatDate(toYmd(member.expiresOn))}` : displayPhone(member.phone)}
                 pill={show === "dues" ? { label: `Owes ${formatMoney(member.balanceDue)}`, tone: "warn" } : expiryStatus(member.expiresOn, today)}
                 action={reachOut && <WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}
@@ -85,6 +87,6 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
           {show === "all" && <Link href="/admin/members/new" className="underline underline-offset-4">Add your first member</Link>}
         </Empty>
       )}
-    </div>
+    </Screen>
   )
 }

@@ -152,3 +152,90 @@ body {
   .fit-sheet[data-state="closed"] { animation: fit-out 150ms ease-in forwards; }
 }
 @keyframes fit-out { to { opacity: 0; } }
+
+/* Zoro Fit: moving between pages. Opening something slides forward, Back slides
+   back, and a member's photo glides from the list into their page. */
+::view-transition { pointer-events: none; }
+::view-transition-old(.nav-forward), ::view-transition-new(.nav-back) { --slide: -40px; }
+::view-transition-new(.nav-forward), ::view-transition-old(.nav-back) { --slide: 40px; }
+::view-transition-old(.nav-forward), ::view-transition-old(.nav-back) {
+  animation: 120ms ease-in both fit-out, 280ms ease-in-out both fit-slide-out;
+}
+::view-transition-new(.nav-forward), ::view-transition-new(.nav-back) {
+  animation: 180ms ease-out 80ms both fit-fade, 280ms ease-in-out both fit-slide-in;
+}
+::view-transition-group(.morph) { animation-duration: 280ms; }
+::view-transition-old(.row-leave) { animation: 220ms ease-in both fit-out, 220ms ease-in both fit-slide-away; }
+::view-transition-group(fit-nav) { animation: none; z-index: 100; }
+::view-transition-old(fit-nav) { display: none; }
+::view-transition-new(fit-nav) { animation: none; }
+@keyframes fit-slide-out { to { translate: var(--slide); } }
+@keyframes fit-slide-in { from { translate: var(--slide); } }
+@keyframes fit-slide-away { to { translate: 60px; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* Success check, by Transitions.dev (transitions.dev/transitions/success-check) */
+:root {
+  --check-opacity-dur: 500ms;
+  --check-rotate-dur: 500ms;
+  --check-rotate-from: 80deg;
+  --check-bob-dur: 500ms;
+  --check-y-amount: 16px;
+  --check-blur-dur: 500ms;
+  --check-blur-from: 10px;
+  --check-path-dur: 500ms;
+  --check-path-delay: 80ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-opacity: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-rotate: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+  --check-ease-path: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.t-success-check {
+  display: inline-block;
+  transform-origin: center;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+.t-success-check svg { display: block; overflow: visible; }
+.t-success-check svg path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+}
+
+.t-success-check[data-state="in"] {
+  animation:
+    t-check-fade   var(--check-opacity-dur) var(--check-ease-opacity) forwards,
+    t-check-rotate var(--check-rotate-dur)  var(--check-ease-rotate)  forwards,
+    t-check-blur   var(--check-blur-dur)    var(--check-ease-out)     forwards,
+    t-check-bob    var(--check-bob-dur)     var(--check-ease-bob)     forwards;
+}
+.t-success-check[data-state="in"] svg path {
+  animation: t-check-draw var(--check-path-dur) var(--check-ease-path) var(--check-path-delay, 0ms) forwards;
+}
+
+@keyframes t-check-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes t-check-rotate {
+  from { transform: rotate(var(--check-rotate-from)); }
+  to   { transform: rotate(0deg); }
+}
+@keyframes t-check-blur {
+  from { filter: blur(var(--check-blur-from)); }
+  to   { filter: blur(0); }
+}
+@keyframes t-check-bob {
+  from { translate: 0 var(--check-y-amount); }
+  to   { translate: 0 0; }
+}
+@keyframes t-check-draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-success-check { animation: none !important; opacity: 1; }
+  .t-success-check svg path { animation: none !important; stroke-dashoffset: 0 !important; }
+}

@@ -104,7 +104,7 @@ The application is fully optimized for Vercel serverless functions:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   - `NEXT_PUBLIC_APP_URL` (Set to your Vercel URL, e.g. `https://zoro-referral.vercel.app`)
+   - `NEXT_PUBLIC_APP_URL` (Set to your Vercel URL, e.g. `https://zoro-fitness.vercel.app`)
 5. Click **Deploy**. Vercel will automatically compile the TypeScript files, optimize the assets, and deploy the application.
 
 ---

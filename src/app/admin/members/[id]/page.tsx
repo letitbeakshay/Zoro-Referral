@@ -1,10 +1,13 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Pencil, Phone, Trash2 } from "lucide-react"
-import { deleteMembership, recordPayment } from "@/app/admin/actions"
-import { ActionButton, ActionForm } from "@/components/fit/ActionForm"
+import { ViewTransition } from "react"
+import { deleteMembership } from "@/app/admin/actions"
+import { ActionButton } from "@/components/fit/ActionForm"
+import { PaymentCard } from "@/components/fit/PaymentCard"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
-import { Avatar, Empty, Field, PageHeader, Pill, Section } from "@/components/fit/ui"
+import { Avatar, Empty, PageHeader, Pill, Section } from "@/components/fit/ui"
+import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { expiryStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
 import { memberMessage } from "@/lib/fit/messages"
@@ -27,7 +30,6 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
   const today = todayIn(gym.timezone)
   const status = expiryStatus(member.expiresOn, today)
   const end = member.expiresOn ? toYmd(member.expiresOn) : null
-  const owes = Number(member.balanceDue)
 
   const details = [
     ["Joined", member.joinedOn && formatDate(toYmd(member.joinedOn))],
@@ -41,14 +43,16 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
   ].filter(([, value]) => value)
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <Screen className="max-w-2xl space-y-6">
       <PageHeader title="Member" back="/admin/members" action={
         <Link href={`/admin/members/${id}/edit`} aria-label="Edit member" className="flex size-11 items-center justify-center rounded-full bg-muted hover:bg-accent"><Pencil className="size-4.5" /></Link>
       } />
 
       <section className="space-y-6 rounded-[2rem] bg-linear-to-b from-[#333337] to-[#0d0d0f] p-5 text-white">
         <div className="flex items-center gap-4">
-          <Avatar name={member.name} src={member.avatar} size="lg" />
+          <ViewTransition name={`member-${id}`} share="morph" default="none">
+            <Avatar name={member.name} src={member.avatar} size="lg" />
+          </ViewTransition>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xl font-semibold tracking-tight">{member.name}</p>
             <p className="text-white/70 tabular-nums">{displayPhone(member.phone)}</p>
@@ -70,17 +74,7 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
         </div>
       </section>
 
-      {owes > 0 && (
-        <section className="space-y-4 rounded-3xl bg-warn-soft p-5">
-          <div>
-            <h2 className="text-sm font-medium text-warn">Still to pay</h2>
-            <p className="text-3xl font-medium tracking-tight tabular-nums">{formatMoney(owes)}</p>
-          </div>
-          <ActionForm key={owes} action={recordPayment.bind(null, id)} submitLabel="Record payment">
-            <Field label="Amount received" hint="₹" name="paid" inputMode="decimal" defaultValue={owes} autoComplete="off" />
-          </ActionForm>
-        </section>
-      )}
+      <PaymentCard memberId={id} owes={Number(member.balanceDue)} />
 
       <Section title="Memberships">
         {member.memberships.length ? (
@@ -100,7 +94,7 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
                     </p>
                   </div>
                   <Pill tone={itemStatus.tone}>{itemStatus.label}</Pill>
-                  <ActionButton action={deleteMembership.bind(null, item.id)} confirm={`Remove the ${item.planName} membership from ${member.name}? This can't be undone.`} done="Membership removed" aria-label={`Remove ${item.planName}`} className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-bad">
+                  <ActionButton action={deleteMembership.bind(null, item.id)} confirm={`Remove the ${item.planName} membership from ${member.name}? Any payment for it is removed too. This can't be undone.`} done="Membership removed" aria-label={`Remove ${item.planName}`} className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-bad">
                     <Trash2 className="size-4.5" />
                   </ActionButton>
                 </li>
@@ -120,6 +114,6 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
           {member.notes && <div className="col-span-2"><dt className="text-muted-foreground">Notes</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{member.notes}</dd></div>}
         </dl>
       </Section>
-    </div>
+    </Screen>
   )
 }

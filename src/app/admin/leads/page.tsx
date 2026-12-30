@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client"
 import { SearchBox } from "@/components/fit/SearchBox"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { buttonStyles, Empty, FilterChips, PageHeader, PersonRow } from "@/components/fit/ui"
+import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { countLeads, LEAD_FILTERS, leadFilterWhere, searchTerms, type LeadFilter } from "@/lib/fit/data"
 import { followUpStatus, todayIn } from "@/lib/fit/dates"
@@ -48,7 +49,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
   const more = new URLSearchParams({ show, ...(query ? { q: query } : {}), limit: String(limit + PAGE) })
 
   return (
-    <div className="space-y-4">
+    <Screen className="space-y-4">
       <PageHeader title="Leads" action={<Link href="/admin/leads/new" className={`${buttonStyles.primary} h-11 px-4`}><Plus className="size-4.5" /> Add</Link>} />
       <SearchBox basePath="/admin/leads" show={show} query={query} placeholder="Name or phone" />
       <FilterChips basePath="/admin/leads" filters={LEAD_FILTERS} counts={counts} current={show} query={query} />
@@ -83,6 +84,6 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
           {show === "open" && <Link href="/admin/leads/new" className="underline underline-offset-4">Add a lead</Link>}
         </Empty>
       )}
-    </div>
+    </Screen>
   )
 }

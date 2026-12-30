@@ -3,6 +3,7 @@ import { addMembership } from "@/app/admin/actions"
 import { ActionForm } from "@/components/fit/ActionForm"
 import { MembershipFields } from "@/components/fit/MembershipFields"
 import { PageHeader } from "@/components/fit/ui"
+import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { usualPlans } from "@/lib/fit/data"
 import { addDays, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
@@ -25,7 +26,7 @@ export default async function RenewPage({ params }: PageProps<"/admin/members/[i
   const stillActive = currentEnd !== null && currentEnd >= today
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <Screen className="max-w-2xl space-y-6">
       <PageHeader title={currentEnd ? "Renew membership" : "Add membership"} back={`/admin/members/${id}`} />
       <p className="text-muted-foreground">
         {member.name}
@@ -34,6 +35,6 @@ export default async function RenewPage({ params }: PageProps<"/admin/members/[i
       <ActionForm action={addMembership.bind(null, id)} submitLabel="Save membership">
         <MembershipFields defaultStart={stillActive ? addDays(currentEnd, 1) : today} defaultPlan={member.planName ?? ""} plans={plans} />
       </ActionForm>
-    </div>
+    </Screen>
   )
 }

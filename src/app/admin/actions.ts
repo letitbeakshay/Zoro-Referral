@@ -97,6 +97,21 @@ function audit(tx: Prisma.TransactionClient, staff: Staff, action: string, detai
   })
 }
 
+/** Saves a membership together with the payment taken for it. */
+async function sellMembership(
+  tx: Prisma.TransactionClient,
+  staff: Staff,
+  memberId: string,
+  data: { planName: string; startsOn: Date; endsOn: Date; amount: Prisma.Decimal | null }
+) {
+  const membership = await tx.membership.create({ data: { ...data, gymId: staff.gymId, memberId } })
+  if (data.amount?.gt(0)) {
+    await tx.payment.create({
+      data: { gymId: staff.gymId, memberId, membershipId: membership.id, kind: "membership", amount: data.amount, paidOn: toDate(todayIn(staff.gym.timezone)) },
+    })
+  }
+}
+
 // Leads --------------------------------------------------------------------
 
 export async function createLead(form: FormData): Promise<ActionResult> {
@@ -193,7 +208,7 @@ export async function createMember(leadId: string | null, form: FormData): Promi
         },
       })
       if ("planName" in membership) {
-        await tx.membership.create({ data: { ...membership, gymId: staff.gymId, memberId: member.id } })
+        await sellMembership(tx, staff, member.id, membership)
         await syncMemberExpiry(tx, member.id)
       }
       if (leadId) {
@@ -245,7 +260,7 @@ export async function addMembership(memberId: string, form: FormData): Promise<A
     const member = await tx.member.findFirst({ where: { id: memberId, gymId: staff.gymId } })
     if (!member) return false
     const { due, ...membership } = data
-    await tx.membership.create({ data: { ...membership, gymId: staff.gymId, memberId } })
+    await sellMembership(tx, staff, memberId, membership)
     await tx.member.update({ where: { id: memberId }, data: { balanceDue: { increment: due } } })
     await syncMemberExpiry(tx, memberId)
     await audit(tx, staff, "MEMBERSHIP_ADD", `${data.planName} added for ${member.name}`)
@@ -271,10 +286,31 @@ export async function recordPayment(memberId: string, form: FormData): Promise<A
     })
     if (!count) return false
     const member = await tx.member.findUniqueOrThrow({ where: { id: memberId }, select: { name: true, balanceDue: true } })
+    await tx.payment.create({
+      data: { gymId: staff.gymId, memberId, kind: "balance", amount: paid, paidOn: toDate(todayIn(staff.gym.timezone)) },
+    })
     await audit(tx, staff, "PAYMENT", `₹${paid} received from ${member.name}, ₹${member.balanceDue} left`)
     return true
   })
   if (!saved) return { error: "That is more than they owe", field: "paid" }
+  revalidatePath("/admin", "layout")
+}
+
+/** Undoes a balance payment entered by mistake, putting the amount back on the member's balance. */
+export async function deletePayment(id: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findFirst({
+      where: { id, gymId: staff.gymId, kind: "balance" },
+      include: { member: { select: { name: true } } },
+    })
+    if (!payment) return
+    // Counting the rows removed stops a double tap adding the amount back twice.
+    const { count } = await tx.payment.deleteMany({ where: { id } })
+    if (!count) return
+    await tx.member.update({ where: { id: payment.memberId }, data: { balanceDue: { increment: payment.amount } } })
+    await audit(tx, staff, "PAYMENT_DELETE", `₹${payment.amount} payment from ${payment.member.name} removed`)
+  })
   revalidatePath("/admin", "layout")
 }
 

@@ -53,6 +53,11 @@ export function formatDate(ymd: string): string {
   }).format(toDate(ymd))
 }
 
+/** "2026-12" becomes "December 2026", or "Dec" when short. */
+export function formatMonth(month: string, short = false): string {
+  return new Intl.DateTimeFormat("en-GB", { month: short ? "short" : "long", year: short ? undefined : "numeric", timeZone: "UTC" }).format(toDate(`${month}-01`))
+}
+
 export type Tone = "good" | "warn" | "bad" | "plain"
 
 export function expiryStatus(expiresOn: Date | null, today: string): { label: string; tone: Tone } {

@@ -5,6 +5,7 @@ import { deleteLead, setLeadStatus } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
 import { FollowUpPicker } from "@/components/fit/FollowUpPicker"
 import { Avatar, buttonStyles, PageHeader, Pill } from "@/components/fit/ui"
+import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { followUpStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
 import { INTEREST } from "@/lib/fit/options"
@@ -24,7 +25,7 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
   const status = followUpStatus(lead.followUpOn, today)
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <Screen className="max-w-2xl space-y-4">
       <PageHeader title="Lead" back="/admin/leads" action={
         <Link href={`/admin/leads/${id}/edit`} aria-label="Edit lead" className="flex size-11 items-center justify-center rounded-full bg-muted hover:bg-accent"><Pencil className="size-4.5" /></Link>
       } />
@@ -76,6 +77,6 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
         <Link href={`/admin/members/${lead.convertedMemberId}`} className={`${buttonStyles.primary} w-full`}>View member</Link>
       )}
       <ActionButton action={deleteLead.bind(null, id)} confirm={`Delete ${lead.name} from your leads? This can't be undone.`} className="h-11 w-full text-sm font-medium text-bad">Delete lead</ActionButton>
-    </div>
+    </Screen>
   )
 }

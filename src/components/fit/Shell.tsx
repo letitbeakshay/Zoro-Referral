@@ -104,7 +104,7 @@ export function Shell({ gymName, email, newReferrals, children }: {
 
       <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 pt-4 pb-32 md:px-8 md:py-8">{children}</main>
 
-      <nav aria-label="Main" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#0d0d0f] p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.3)] md:hidden">
+      <nav aria-label="Main" style={{ viewTransitionName: "fit-nav" }} className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#0d0d0f] p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.3)] md:hidden">
         {LINKS.slice(0, 2).map(tab)}
         <AddMenu>
           <button type="button" aria-label="Add a lead or member" className="flex size-13 shrink-0 items-center justify-center rounded-full bg-white text-black active:scale-95">

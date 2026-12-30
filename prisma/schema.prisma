@@ -20,6 +20,7 @@ model Gym {
   members     Member[]
   memberships Membership[]
   leads       Lead[]
+  payments    Payment[]
 
   @@map("gyms")
 }
@@ -66,10 +67,29 @@ model Membership {
   endsOn    DateTime @map("ends_on") @db.Date // last valid day, inclusive
   amount    Decimal? @db.Decimal(10, 2)
   createdAt DateTime @default(now()) @map("created_at")
+  payments  Payment[]
 
   @@index([memberId, endsOn])
   @@index([gymId])
   @@map("memberships")
+}
+
+// Money received. Removing a membership removes the payment made for it.
+model Payment {
+  id           String      @id @default(uuid())
+  gymId        String      @map("gym_id")
+  gym          Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  memberId     String      @map("member_id")
+  member       Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  membershipId String?     @map("membership_id")
+  membership   Membership? @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  kind         String      // membership, balance, registration
+  amount       Decimal     @db.Decimal(10, 2)
+  paidOn       DateTime    @map("paid_on") @db.Date
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@index([gymId, paidOn])
+  @@map("payments")
 }
 
 model Member {
@@ -98,6 +118,7 @@ model Member {
   referrals        Referral[]   @relation("ReferrerToReferral")
   rewards          Reward[]
   memberships      Membership[]
+  payments         Payment[]
   leads            Lead[]
 
   @@unique([gymId, phone])
