@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 
     // Fetch active settings for the offer amount
     const settings = await prisma.settings.findUnique({
-      where: { id: 'default' },
+      where: { id: member.gymId },
     })
 
     return NextResponse.json({
@@ -104,6 +104,7 @@ export async function POST(request: Request) {
     // Log the event
     await prisma.auditLog.create({
       data: {
+        gymId: member.gymId,
         action: 'REFERRAL_CREATE',
         details: `Customer ${customerName} (${customerPhone}) referred by ${member.name} (${referralCode}) for ${plan} plan`,
         performedBy: 'System',
@@ -113,6 +114,7 @@ export async function POST(request: Request) {
     // Create a notification
     await prisma.notification.create({
       data: {
+        gymId: member.gymId,
         type: 'new_referral',
         title: 'New Referral Lead',
         message: `${customerName} was referred by ${member.name} (${referralCode}).`,

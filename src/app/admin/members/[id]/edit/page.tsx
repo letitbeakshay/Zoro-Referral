@@ -1,0 +1,25 @@
+import { notFound } from "next/navigation"
+import { updateMember } from "@/app/admin/actions"
+import { ActionForm } from "@/components/fit/ActionForm"
+import { MemberBasics, MemberExtras } from "@/components/fit/MemberFields"
+import { PageHeader } from "@/components/fit/ui"
+import { requireStaff } from "@/lib/fit/auth"
+import { prisma } from "@/lib/prisma"
+
+export const metadata = { title: "Edit member" }
+
+export default async function EditMemberPage({ params }: PageProps<"/admin/members/[id]/edit">) {
+  const { gymId } = await requireStaff()
+  const { id } = await params
+  const member = await prisma.member.findFirst({ where: { id, gymId } })
+  if (!member) notFound()
+  return (
+    <div className="max-w-2xl space-y-6">
+      <PageHeader title="Edit member" back={`/admin/members/${id}`} />
+      <ActionForm action={updateMember.bind(null, id)} submitLabel="Save changes">
+        <MemberBasics member={member} />
+        <MemberExtras member={member} />
+      </ActionForm>
+    </div>
+  )
+}

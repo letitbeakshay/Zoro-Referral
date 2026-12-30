@@ -44,11 +44,6 @@ export default function LoginPage() {
           message: error.message || "Invalid login credentials.",
         })
       } else if (data.session) {
-        toast({
-          type: "success",
-          message: "Logged in successfully! Redirecting...",
-        })
-        
         // Wait briefly for middleware cookies to register, then redirect
         setTimeout(() => {
           router.replace("/admin/dashboard")
@@ -67,13 +62,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-linear-to-b from-background to-emerald-50/20 dark:to-emerald-950/5">
+    <div data-fit className="flex flex-col min-h-screen bg-background">
       {/* Header */}
       <header className="px-6 py-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
         <Link href="/" className="mr-4 p-2 rounded-lg hover:bg-muted transition-colors">
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <span className="font-bold text-lg tracking-tight">Staff Area</span>
+        <span className="font-bold text-lg tracking-tight">Zoro Fit</span>
       </header>
 
       {/* Main Container */}
@@ -83,9 +78,9 @@ export default function LoginPage() {
             <div className="mx-auto p-3 rounded-full bg-primary text-primary-foreground w-fit">
               <Dumbbell className="h-6 w-6" />
             </div>
-            <CardTitle className="text-2xl font-extrabold">Zoro Staff Login</CardTitle>
+            <CardTitle className="text-2xl font-extrabold">Sign in to Zoro Fit</CardTitle>
             <CardDescription>
-              Sign in with your admin credentials to manage referrals, members, and rewards.
+              Manage your gym's leads, members and referrals.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -99,7 +94,7 @@ export default function LoginPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@zorogym.com"
+                    placeholder="you@yourgym.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10"
@@ -119,7 +114,7 @@ export default function LoginPage() {
                     onClick={() =>
                       toast({
                         type: "info",
-                        message: "Please contact your Zoro Gym IT administrator to reset your password.",
+                        message: "Ask your gym's owner to reset your password.",
                       })
                     }
                     className="text-xs text-primary hover:underline font-medium"
@@ -149,7 +144,7 @@ export default function LoginPage() {
                     Signing in...
                   </span>
                 ) : (
-                  "Access Admin Dashboard"
+                  "Sign in"
                 )}
               </Button>
             </form>

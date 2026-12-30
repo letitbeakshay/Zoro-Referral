@@ -1,10 +1,14 @@
 // src/app/api/admin/reward/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // POST: Issue a reward to a member
 export async function POST(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const { referralId, rewardType, rewardValue } = await request.json()
 
     if (!referralId || !rewardType) {
@@ -12,8 +16,8 @@ export async function POST(request: Request) {
     }
 
     // 1. Get referral details
-    const referral = await prisma.referral.findUnique({
-      where: { id: referralId },
+    const referral = await prisma.referral.findFirst({
+      where: { id: referralId, referrer: { gymId: staff.gymId } },
       include: { referrer: true },
     })
 
@@ -34,7 +38,7 @@ export async function POST(request: Request) {
     let finalValue = rewardValue
     if (!finalValue) {
       const settings = await prisma.settings.findUnique({
-        where: { id: 'default' },
+        where: { id: staff.gymId },
       })
       finalValue = settings?.couponRewardAmount || 500.00
     }
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
           referralId: referral.id,
           rewardType,
           rewardValue: finalValue,
-          issuedBy: 'Admin', // In production, retrieved from authenticated admin session
+          issuedBy: staff.email,
           status: 'issued',
         },
       })
@@ -68,13 +72,15 @@ export async function POST(request: Request) {
         data: {
           action: 'REWARD_ISSUE',
           details: `Reward of type '${rewardType}' (value ₹${finalValue}) issued to ${referral.referrer.name} for referral of ${referral.customerName}`,
-          performedBy: 'Admin',
+          performedBy: staff.email,
+          gymId: staff.gymId,
         },
       })
 
       // Create notification
       await tx.notification.create({
         data: {
+          gymId: staff.gymId,
           type: 'reward_issued',
           title: 'Reward Issued',
           message: `Reward '${rewardType}' issued to ${referral.referrer.name} (${referral.referralCode}).`,

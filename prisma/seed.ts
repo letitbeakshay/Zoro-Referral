@@ -39,13 +39,20 @@ async function main() {
   });
   console.log('✅ Settings seeded:', settings.gymName);
 
+  const gym = await prisma.gym.upsert({
+    where: { id: 'default' },
+    update: {},
+    create: { id: 'default', name: settings.gymName },
+  });
+
   // 2. Seed Test Member
   console.log('Seeding initial active member...');
   const testMember = await prisma.member.upsert({
-    where: { phone: '9999999999' },
+    where: { gymId_phone: { gymId: gym.id, phone: '9999999999' } },
     update: {},
     create: {
       id: '8c4749f7-7b89-4b68-b7a4-84ad1f4a9557',
+      gymId: gym.id,
       name: 'Akshay Kumar',
       phone: '9999999999',
       email: 'akshay@gmail.com',
@@ -71,7 +78,8 @@ async function main() {
       });
 
       const adminEmail = 'admin@zorogym.com';
-      const adminPassword = 'ZoroAdmin2026!';
+      const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+      if (!adminPassword) throw new Error('Set SEED_ADMIN_PASSWORD to create the admin user');
 
       // Try creating the admin user
       const { data, error } = await supabaseAdmin.auth.admin.createUser({
@@ -88,7 +96,7 @@ async function main() {
           console.error('❌ Error creating admin user:', error.message);
         }
       } else if (data.user) {
-        console.log(`✅ Admin user successfully created in Supabase Auth: ${adminEmail} / ${adminPassword}`);
+        console.log(`✅ Admin user successfully created in Supabase Auth: ${adminEmail}`);
       }
     } catch (err: any) {
       console.error('⚠️ Could not connect to Supabase Auth API:', err.message || err);

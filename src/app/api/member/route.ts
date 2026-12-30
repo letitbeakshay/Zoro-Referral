@@ -1,21 +1,38 @@
 // src/app/api/member/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { PUBLIC_GYM_ID, requireStaffApi } from '@/lib/fit/auth'
+import { nextReferralCode } from '@/lib/fit/data'
+import { normalizePhone } from '@/lib/fit/phone'
 import { memberFormSchema } from '@/lib/validators'
 
-// GET: Lookup member by phone number
+// GET: Lookup member by phone number or referral code
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const phone = searchParams.get('phone')
+    const code = searchParams.get('code')
 
-    if (!phone) {
-      return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
+    if (!phone && !code) {
+      return NextResponse.json({ error: 'Phone number or Referral Code is required' }, { status: 400 })
     }
 
-    const member = await prisma.member.findUnique({
-      where: { phone: phone.trim() },
-    })
+    // Public endpoint: return only what the referral pages show, never contact
+    // details, notes or membership dates.
+    const select = { name: true, referralCode: true, avatar: true, membershipStatus: true }
+    let member = null
+
+    if (phone) {
+      member = await prisma.member.findUnique({
+        where: { gymId_phone: { gymId: PUBLIC_GYM_ID, phone: normalizePhone(phone) ?? phone.trim() } },
+        select,
+      })
+    } else if (code) {
+      member = await prisma.member.findUnique({
+        where: { referralCode: code.trim().toUpperCase() },
+        select,
+      })
+    }
 
     if (!member) {
       return NextResponse.json({ error: 'Member not found' }, { status: 404 })
@@ -35,6 +52,10 @@ export async function GET(request: Request) {
 // POST: Create a new member (Admin action)
 export async function POST(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
+    const { gymId } = staff
     const body = await request.json()
     
     // Validate request body
@@ -43,64 +64,50 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: validation.error.format() }, { status: 400 })
     }
 
-    const { name, phone, email, membershipId } = validation.data
+    const { name, email, membershipId, avatar } = validation.data
+    const phone = normalizePhone(validation.data.phone)
+    if (!phone) {
+      return NextResponse.json({ error: 'Enter a valid phone number' }, { status: 400 })
+    }
 
     // Check if phone number already exists
     const existingMember = await prisma.member.findUnique({
-      where: { phone },
+      where: { gymId_phone: { gymId, phone } },
     })
 
     if (existingMember) {
       return NextResponse.json({ error: 'A member with this phone number already exists' }, { status: 409 })
     }
 
-    // Generate unique sequential referral code starting at ZR1001
-    // Find the latest member with a referral code matching ZR[0-9]+
-    const lastMember = await prisma.member.findFirst({
-      where: {
-        referralCode: {
-          startsWith: 'ZR',
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
-
-    let nextSequence = 1001
-    if (lastMember) {
-      const match = lastMember.referralCode.match(/^ZR(\d+)$/)
-      if (match) {
-        nextSequence = parseInt(match[1]) + 1
-      }
-    }
-
-    const referralCode = `ZR${nextSequence}`
-
     // Save member to database
-    const newMember = await prisma.member.create({
+    const newMember = await prisma.$transaction(async (tx) => tx.member.create({
       data: {
+        gymId,
         name,
         phone,
         email: email || null,
         membershipId: membershipId || null,
-        referralCode,
+        referralCode: await nextReferralCode(tx),
         membershipStatus: 'active',
+        avatar: avatar || null,
       },
-    })
+    }))
+    const { referralCode } = newMember
 
     // Log the audit event
     await prisma.auditLog.create({
       data: {
+        gymId,
         action: 'MEMBER_CREATE',
         details: `Member ${name} (${referralCode}) created with phone ${phone}`,
-        performedBy: 'Admin', // In production, we get this from active admin session
+        performedBy: staff.email,
       },
     })
 
     // Create a notification
     await prisma.notification.create({
       data: {
+        gymId,
         type: 'new_member',
         title: 'New Member Joined',
         message: `${name} has been added. Referral code ${referralCode} generated.`,

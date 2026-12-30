@@ -19,7 +19,22 @@ function MemberSuccessContent() {
   const { toast } = useToast()
   const [copied, setCopied] = React.useState(false)
   const [qrUrl, setQrUrl] = React.useState("")
+  const [avatar, setAvatar] = React.useState<string | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
+
+  // Fetch Member Avatar if exists
+  React.useEffect(() => {
+    if (code) {
+      fetch(`/api/member?code=${encodeURIComponent(code)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.member?.avatar) {
+            setAvatar(data.member.avatar)
+          }
+        })
+        .catch((err) => console.error("Error loading avatar:", err))
+    }
+  }, [code])
 
   // Trigger confetti on load
   React.useEffect(() => {
@@ -108,9 +123,22 @@ ${referralLink}`
       {/* Main Container */}
       <main className="flex-1 flex flex-col justify-center px-4 py-8 max-w-md mx-auto w-full space-y-6">
         <Card className="shadow-xl premium-shadow border-emerald-500/20">
-          <CardHeader className="text-center space-y-2 pb-2">
-            <div className="mx-auto p-3 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 w-fit animate-bounce">
-              <Award className="h-6 w-6" />
+          <CardHeader className="text-center space-y-3 pb-2">
+            <div className="relative mx-auto w-fit">
+              <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-emerald-500/20 bg-muted/50 flex items-center justify-center relative shadow-md">
+                {avatar ? (
+                  <img src={avatar} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="h-full w-full bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-primary dark:text-emerald-300">
+                    <Award className="h-10 w-10" />
+                  </div>
+                )}
+              </div>
+              {avatar && (
+                <div className="absolute -bottom-1 -right-1 bg-emerald-600 dark:bg-emerald-500 text-white p-1.5 rounded-full shadow-md">
+                  <Award className="h-3.5 w-3.5" />
+                </div>
+              )}
             </div>
             <CardTitle className="text-2xl font-extrabold text-primary">🎉 Welcome, {name}!</CardTitle>
             <CardDescription>

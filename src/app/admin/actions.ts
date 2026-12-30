@@ -1,0 +1,251 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import { Prisma } from "@prisma/client"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma"
+import { requireStaff, type Staff } from "@/lib/fit/auth"
+import { nextReferralCode, syncMemberExpiry } from "@/lib/fit/data"
+import { isYmd, toDate, todayIn } from "@/lib/fit/dates"
+import { normalizePhone } from "@/lib/fit/phone"
+import { LEAD_SOURCES } from "@/lib/fit/options"
+
+export type ActionResult = { error: string; field?: string } | void
+
+const optionalText = (max: number) =>
+  z.string().trim().max(max, `Keep this under ${max} characters`).transform((v) => v || null)
+const optionalDate = z
+  .string()
+  .refine((v) => v === "" || isYmd(v), "Enter a valid date")
+  .transform((v) => (v ? toDate(v) : null))
+const requiredDate = z.string().refine(isYmd, "Enter a valid date").transform(toDate)
+const phone = z.string().transform((v, ctx) => {
+  const normalized = normalizePhone(v)
+  if (!normalized) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Enter a 10-digit mobile number, or start with + and the country code",
+    })
+    return z.NEVER
+  }
+  return normalized
+})
+const name = z.string().trim().min(2, "Enter the person's name").max(80, "That name is too long")
+
+const leadSchema = z.object({
+  name,
+  phone,
+  source: z.string().trim().min(1, "Choose a source").max(40),
+  interest: z.enum(["high", "medium", "low"]),
+  followUpOn: optionalDate,
+  notes: optionalText(1000),
+})
+
+const memberSchema = z.object({
+  name,
+  phone,
+  email: z.union([z.literal(""), z.email("Enter a valid email")]).transform((v) => v || null),
+  membershipId: optionalText(40),
+  gender: z.enum(["", "male", "female", "other"]).transform((v) => v || null),
+  dateOfBirth: optionalDate,
+  joinedOn: optionalDate,
+  notes: optionalText(1000),
+})
+
+const membershipSchema = z
+  .object({
+    planName: z.string().trim().min(1, "Enter the plan name").max(60),
+    startsOn: requiredDate,
+    endsOn: requiredDate,
+    amount: z
+      .string()
+      .trim()
+      .refine((v) => /^(\d{1,8}(\.\d{1,2})?)?$/.test(v), "Enter the amount as a number")
+      .transform((v) => (v ? new Prisma.Decimal(v) : null)),
+  })
+  .refine((v) => v.endsOn >= v.startsOn, {
+    message: "The end date is before the start date",
+    path: ["endsOn"],
+  })
+
+function parse<T extends z.ZodType>(schema: T, form: FormData) {
+  const result = schema.safeParse(Object.fromEntries(form))
+  if (result.success) return { data: result.data as z.output<T>, failure: null }
+  const issue = result.error.issues[0]
+  return { data: null, failure: { error: issue.message, field: String(issue.path[0] ?? "") } }
+}
+
+function isDuplicate(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
+}
+
+const PHONE_TAKEN = { error: "Another member already has this phone number", field: "phone" }
+
+function audit(tx: Prisma.TransactionClient, staff: Staff, action: string, details: string) {
+  return tx.auditLog.create({
+    data: { gymId: staff.gymId, action, details, performedBy: staff.email },
+  })
+}
+
+// Leads --------------------------------------------------------------------
+
+export async function createLead(form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(leadSchema, form)
+  if (failure) return failure
+  if (!LEAD_SOURCES.includes(data.source)) return { error: "Choose a source", field: "source" }
+
+  const [openLead, member] = await Promise.all([
+    prisma.lead.findFirst({
+      where: { gymId: staff.gymId, phone: data.phone, status: "open" },
+      select: { name: true },
+    }),
+    prisma.member.findUnique({
+      where: { gymId_phone: { gymId: staff.gymId, phone: data.phone } },
+      select: { name: true },
+    }),
+  ])
+  if (openLead) return { error: `${openLead.name} is already an open lead with this number`, field: "phone" }
+  if (member) return { error: `${member.name} is already a member with this number`, field: "phone" }
+
+  const lead = await prisma.lead.create({ data: { ...data, gymId: staff.gymId } })
+  revalidatePath("/admin", "layout")
+  redirect(`/admin/leads/${lead.id}`)
+}
+
+export async function updateLead(id: string, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(leadSchema, form)
+  if (failure) return failure
+
+  const { count } = await prisma.lead.updateMany({ where: { id, gymId: staff.gymId }, data })
+  if (!count) return { error: "This lead no longer exists" }
+  revalidatePath("/admin", "layout")
+  redirect(`/admin/leads/${id}`)
+}
+
+export async function setFollowUp(id: string, date: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  if (!isYmd(date)) return { error: "Enter a valid date" }
+  const { count } = await prisma.lead.updateMany({
+    where: { id, gymId: staff.gymId },
+    data: { followUpOn: toDate(date) },
+  })
+  if (!count) return { error: "This lead no longer exists" }
+  revalidatePath("/admin", "layout")
+}
+
+export async function setLeadStatus(id: string, status: "open" | "lost"): Promise<ActionResult> {
+  const staff = await requireStaff()
+  if (status !== "open" && status !== "lost") return { error: "Unknown status" }
+  const { count } = await prisma.lead.updateMany({
+    where: { id, gymId: staff.gymId, status: { not: "converted" } },
+    data: { status },
+  })
+  if (!count) return { error: "This lead can't be changed any more" }
+  revalidatePath("/admin", "layout")
+}
+
+export async function deleteLead(id: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.$transaction(async (tx) => {
+    const lead = await tx.lead.findFirst({ where: { id, gymId: staff.gymId } })
+    if (!lead) return
+    await tx.lead.delete({ where: { id } })
+    await audit(tx, staff, "LEAD_DELETE", `Lead ${lead.name} (${lead.phone}) deleted`)
+  })
+  revalidatePath("/admin", "layout")
+  redirect("/admin/leads")
+}
+
+// Members ------------------------------------------------------------------
+
+export async function createMember(leadId: string | null, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(memberSchema, form)
+  if (failure) return failure
+
+  const withPlan = form.get("withPlan") === "on"
+  const plan = withPlan ? parse(membershipSchema, form) : null
+  if (plan?.failure) return plan.failure
+
+  let memberId: string
+  try {
+    memberId = await prisma.$transaction(async (tx) => {
+      const member = await tx.member.create({
+        data: {
+          ...data,
+          joinedOn: data.joinedOn ?? plan?.data?.startsOn ?? toDate(todayIn(staff.gym.timezone)),
+          gymId: staff.gymId,
+          referralCode: await nextReferralCode(tx),
+        },
+      })
+      if (plan?.data) {
+        await tx.membership.create({ data: { ...plan.data, gymId: staff.gymId, memberId: member.id } })
+        await syncMemberExpiry(tx, member.id)
+      }
+      if (leadId) {
+        await tx.lead.updateMany({
+          where: { id: leadId, gymId: staff.gymId },
+          data: { status: "converted", convertedMemberId: member.id },
+        })
+      }
+      await audit(tx, staff, "MEMBER_CREATE", `Member ${member.name} (${member.referralCode}) added`)
+      return member.id
+    })
+  } catch (error) {
+    if (isDuplicate(error)) return PHONE_TAKEN
+    throw error
+  }
+  revalidatePath("/admin", "layout")
+  redirect(`/admin/members/${memberId}`)
+}
+
+export async function updateMember(id: string, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(memberSchema, form)
+  if (failure) return failure
+  try {
+    const { count } = await prisma.member.updateMany({ where: { id, gymId: staff.gymId }, data })
+    if (!count) return { error: "This member no longer exists" }
+  } catch (error) {
+    if (isDuplicate(error)) return PHONE_TAKEN
+    throw error
+  }
+  revalidatePath("/admin", "layout")
+  redirect(`/admin/members/${id}`)
+}
+
+export async function addMembership(memberId: string, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(membershipSchema, form)
+  if (failure) return failure
+
+  const found = await prisma.$transaction(async (tx) => {
+    const member = await tx.member.findFirst({ where: { id: memberId, gymId: staff.gymId } })
+    if (!member) return false
+    await tx.membership.create({ data: { ...data, gymId: staff.gymId, memberId } })
+    await syncMemberExpiry(tx, memberId)
+    await audit(tx, staff, "MEMBERSHIP_ADD", `${data.planName} added for ${member.name}`)
+    return true
+  })
+  if (!found) return { error: "This member no longer exists" }
+  revalidatePath("/admin", "layout")
+  redirect(`/admin/members/${memberId}`)
+}
+
+export async function deleteMembership(id: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.$transaction(async (tx) => {
+    const membership = await tx.membership.findFirst({
+      where: { id, gymId: staff.gymId },
+      include: { member: { select: { name: true } } },
+    })
+    if (!membership) return
+    await tx.membership.delete({ where: { id } })
+    await syncMemberExpiry(tx, membership.memberId)
+    await audit(tx, staff, "MEMBERSHIP_DELETE", `${membership.planName} removed from ${membership.member.name}`)
+  })
+  revalidatePath("/admin", "layout")
+}

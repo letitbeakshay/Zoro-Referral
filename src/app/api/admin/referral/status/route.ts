@@ -1,10 +1,14 @@
 // src/app/api/admin/referral/status/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // POST/PATCH: Update referral status sequentially
 export async function POST(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const { referralId, status } = await request.json()
 
     if (!referralId || !status) {
@@ -12,8 +16,8 @@ export async function POST(request: Request) {
     }
 
     // 1. Get referral details
-    const referral = await prisma.referral.findUnique({
-      where: { id: referralId },
+    const referral = await prisma.referral.findFirst({
+      where: { id: referralId, referrer: { gymId: staff.gymId } },
       include: { referrer: true },
     })
 
@@ -32,6 +36,7 @@ export async function POST(request: Request) {
       // Check if we should trigger a system notification for the reward eligibility
       await prisma.notification.create({
         data: {
+          gymId: staff.gymId,
           type: 'reward_eligible',
           title: 'Reward Eligible!',
           message: `Member ${referral.referrer.name} (${referral.referralCode}) is eligible for a reward from referring ${referral.customerName}.`,
@@ -55,7 +60,8 @@ export async function POST(request: Request) {
       data: {
         action: 'REFERRAL_STATUS_CHANGE',
         details: `Referral status for ${referral.customerName} changed from ${previousStatus} to ${status}. Reward status: ${updatedRewardStatus}`,
-        performedBy: 'Admin', // In production, retrieved from active session
+        performedBy: staff.email,
+        gymId: staff.gymId,
       },
     })
 

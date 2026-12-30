@@ -1,9 +1,15 @@
 // src/app/api/admin/dashboard/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 export async function GET() {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
+    const inGym = { referrer: { gymId: staff.gymId } }
+
     // 1. Fetch totals in parallel
     const [
       totalMembers,
@@ -15,27 +21,30 @@ export async function GET() {
       recentActivities,
       recentLeads
     ] = await Promise.all([
-      prisma.member.count(),
-      prisma.referral.count(),
-      prisma.referral.count({ where: { status: 'lead' } }),
+      prisma.member.count({ where: { gymId: staff.gymId } }),
+      prisma.referral.count({ where: inGym }),
+      prisma.referral.count({ where: { ...inGym, status: 'lead' } }),
       prisma.referral.count({ 
         where: { 
+          ...inGym,
           status: { 
             in: ['joined', 'paid_month_1', 'paid_month_2', 'paid_month_3', 'reward_eligible', 'reward_issued'] 
           } 
         } 
       }),
-      prisma.referral.count({ where: { rewardStatus: 'eligible' } }),
-      prisma.referral.count({ where: { rewardStatus: 'issued' } }),
+      prisma.referral.count({ where: { ...inGym, rewardStatus: 'eligible' } }),
+      prisma.referral.count({ where: { ...inGym, rewardStatus: 'issued' } }),
       
       // Fetch last 6 audit logs
       prisma.auditLog.findMany({
+        where: { gymId: staff.gymId },
         orderBy: { createdAt: 'desc' },
         take: 6,
       }),
 
       // Fetch last 5 recent leads
       prisma.referral.findMany({
+        where: inGym,
         orderBy: { createdAt: 'desc' },
         take: 5,
         include: {
@@ -58,6 +67,7 @@ export async function GET() {
     
     const monthlyReferrals = await prisma.referral.count({
       where: {
+        ...inGym,
         createdAt: {
           gte: startOfMonth
         }

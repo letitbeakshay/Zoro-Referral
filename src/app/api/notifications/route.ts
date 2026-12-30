@@ -1,16 +1,20 @@
 // src/app/api/notifications/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // GET: Fetch notifications
 export async function GET(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const { searchParams } = new URL(request.url)
     const limit = parseInt(searchParams.get('limit') || '10')
     const unreadOnly = searchParams.get('unreadOnly') === 'true'
 
     const notifications = await prisma.notification.findMany({
-      where: unreadOnly ? { read: false } : {},
+      where: { gymId: staff.gymId, ...(unreadOnly ? { read: false } : {}) },
       orderBy: { createdAt: 'desc' },
       take: limit,
     })
@@ -25,11 +29,14 @@ export async function GET(request: Request) {
 // POST: Mark notification(s) as read
 export async function POST(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const { notificationId, markAll } = await request.json()
 
     if (markAll) {
       await prisma.notification.updateMany({
-        where: { read: false },
+        where: { gymId: staff.gymId, read: false },
         data: { read: true },
       })
       return NextResponse.json({ success: true, message: 'All notifications marked as read' }, { status: 200 })
@@ -40,7 +47,7 @@ export async function POST(request: Request) {
     }
 
     const updated = await prisma.notification.update({
-      where: { id: notificationId },
+      where: { id: notificationId, gymId: staff.gymId },
       data: { read: true },
     })
 

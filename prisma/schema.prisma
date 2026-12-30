@@ -9,18 +9,96 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// One row per gym using Zoro Fit. The first gym's id is "default" so it lines
+// up with the existing row in `settings`.
+model Gym {
+  id          String       @id @default(uuid())
+  name        String
+  timezone    String       @default("Asia/Kolkata")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  staff       GymStaff[]
+  members     Member[]
+  memberships Membership[]
+  leads       Lead[]
+
+  @@map("gyms")
+}
+
+// Links a Supabase Auth user to the gym they work at. No row means no access.
+model GymStaff {
+  userId    String   @id @map("user_id")
+  gymId     String   @map("gym_id")
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  email     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([gymId])
+  @@map("gym_staff")
+}
+
+model Lead {
+  id                String    @id @default(uuid())
+  gymId             String    @map("gym_id")
+  gym               Gym       @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name              String
+  phone             String
+  source            String    @default("Walk-in")
+  interest          String    @default("medium") // high, medium, low
+  status            String    @default("open") // open, converted, lost
+  notes             String?
+  followUpOn        DateTime? @map("follow_up_on") @db.Date
+  convertedMemberId String?   @map("converted_member_id")
+  convertedMember   Member?   @relation(fields: [convertedMemberId], references: [id], onDelete: SetNull)
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  @@index([gymId, status, followUpOn])
+  @@map("leads")
+}
+
+model Membership {
+  id        String   @id @default(uuid())
+  gymId     String   @map("gym_id")
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  memberId  String   @map("member_id")
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  planName  String   @map("plan_name")
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date // last valid day, inclusive
+  amount    Decimal? @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([memberId, endsOn])
+  @@index([gymId])
+  @@map("memberships")
+}
+
 model Member {
   id               String       @id @default(uuid())
+  gymId            String       @map("gym_id")
+  gym              Gym          @relation(fields: [gymId], references: [id])
   name             String
-  phone            String       @unique
+  phone            String
   email            String?
   membershipId     String?      @map("membership_id")
   referralCode     String       @unique @map("referral_code")
   membershipStatus String       @default("active") @map("membership_status") // active, inactive
+  avatar           String?      // Base64 profile photo
   createdAt        DateTime     @default(now()) @map("created_at")
+  gender           String?      // male, female, other
+  dateOfBirth      DateTime?    @map("date_of_birth") @db.Date
+  joinedOn         DateTime?    @map("joined_on") @db.Date
+  notes            String?
+  // Copied from the membership that ends last, so lists can filter and sort on
+  // expiry. Only syncMemberExpiry() in src/lib/fit/data.ts writes these.
+  planName         String?      @map("plan_name")
+  expiresOn        DateTime?    @map("expires_on") @db.Date
   referrals        Referral[]   @relation("ReferrerToReferral")
   rewards          Reward[]
+  memberships      Membership[]
+  leads            Lead[]
 
+  @@unique([gymId, phone])
+  @@index([gymId, expiresOn])
   @@map("members")
 }
 
@@ -95,6 +173,7 @@ model Settings {
 
 model Notification {
   id        String   @id @default(uuid())
+  gymId     String   @map("gym_id")
   type      String   // new_referral, new_member, reward_eligible, reward_issued
   title     String
   message   String
@@ -106,6 +185,7 @@ model Notification {
 
 model AuditLog {
   id          String   @id @default(uuid())
+  gymId     String   @map("gym_id")
   action      String
   details     String
   performedBy String   @map("performed_by")

@@ -1,16 +1,20 @@
 // src/app/api/admin/referrals/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // GET: List all referrals
 export async function GET(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
     const search = searchParams.get('search')
 
     // Construct filter conditions
-    const where: any = {}
+    const where: any = { referrer: { gymId: staff.gymId } }
     
     if (status && status !== 'all') {
       where.status = status

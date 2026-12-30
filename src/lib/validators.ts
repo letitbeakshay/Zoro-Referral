@@ -14,6 +14,7 @@ export const memberFormSchema = z.object({
   phone: phoneSchema,
   email: z.string().email({ message: "Invalid email address" }).optional().or(z.literal("")),
   membershipId: z.string().optional().or(z.literal("")),
+  avatar: z.string().optional().or(z.literal("")),
 })
 
 export const leadFormSchema = z.object({

@@ -1,11 +1,16 @@
 // src/app/api/admin/members/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // GET: List all members (for admin directory)
 export async function GET() {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const members = await prisma.member.findMany({
+      where: { gymId: staff.gymId },
       orderBy: { createdAt: 'desc' },
       include: {
         _count: {

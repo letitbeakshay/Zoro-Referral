@@ -1,12 +1,16 @@
 // src/app/api/admin/settings/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireStaffApi } from '@/lib/fit/auth'
 
 // GET: Fetch current settings
 export async function GET() {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const settings = await prisma.settings.findUnique({
-      where: { id: 'default' },
+      where: { id: staff.gymId },
     })
 
     if (!settings) {
@@ -23,16 +27,19 @@ export async function GET() {
 // POST/PUT: Update settings
 export async function POST(request: Request) {
   try {
+    const { staff, denied } = await requireStaffApi()
+    if (denied) return denied
+
     const body = await request.json()
 
     // Strip keys we don't want to overwrite or parse
     const { id, ...settingsData } = body
 
     const updatedSettings = await prisma.settings.upsert({
-      where: { id: 'default' },
+      where: { id: staff.gymId },
       update: settingsData,
       create: {
-        id: 'default',
+        id: staff.gymId,
         ...settingsData,
       },
     })
@@ -42,7 +49,8 @@ export async function POST(request: Request) {
       data: {
         action: 'SETTINGS_UPDATE',
         details: 'Gym parameters and campaign settings updated by Admin',
-        performedBy: 'Admin',
+        performedBy: staff.email,
+        gymId: staff.gymId,
       },
     })
 
