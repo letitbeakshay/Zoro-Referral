@@ -2,6 +2,7 @@ import { createMember } from "@/app/admin/actions"
 import { ActionForm } from "@/components/fit/ActionForm"
 import { MemberBasics, MemberExtras } from "@/components/fit/MemberFields"
 import { OptionalMembership } from "@/components/fit/MembershipFields"
+import { PhotoField } from "@/components/fit/PhotoField"
 import { PageHeader } from "@/components/fit/ui"
 import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
@@ -23,6 +24,7 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/admin/
     <Screen className="max-w-2xl space-y-6">
       <PageHeader title={lead ? "Convert to member" : "New member"} back={lead ? `/admin/leads/${lead.id}` : "/admin/members"} />
       <ActionForm action={createMember.bind(null, lead?.id ?? null)} submitLabel="Add member">
+        <PhotoField />
         <MemberBasics member={lead ?? undefined} />
         <OptionalMembership defaultStart={todayIn(gym.timezone)} plans={plans} />
         <MemberExtras member={lead ? { notes: lead.notes } : undefined} />

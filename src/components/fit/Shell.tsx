@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import * as Dialog from "@radix-ui/react-dialog"
 import { ChevronRight, Gift, Home, LogOut, Plus, Target, UserPlus, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { RefreshOnReturn } from "./RefreshOnReturn"
 import { SignOutButton } from "./SignOutButton"
 
 const LINKS = [
@@ -69,7 +70,8 @@ export function Shell({ gymName, email, newReferrals, children }: {
   }
 
   return (
-    <div data-fit className="min-h-dvh bg-background md:flex">
+    <div data-fit className="min-h-dvh bg-background pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] md:flex">
+      <RefreshOnReturn />
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-[#0d0d0f] p-4 text-white md:flex">
         <div className="px-3 pt-3 pb-6">
           <p className="text-lg font-semibold tracking-tight">Zoro Fit</p>
@@ -102,7 +104,7 @@ export function Shell({ gymName, email, newReferrals, children }: {
         </div>
       </aside>
 
-      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 pt-4 pb-32 md:px-8 md:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32 md:px-8 md:py-8">{children}</main>
 
       <nav aria-label="Main" style={{ viewTransitionName: "fit-nav" }} className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#0d0d0f] p-1.5 shadow-[0_12px_32px_rgb(0_0_0/0.3)] md:hidden">
         {LINKS.slice(0, 2).map(tab)}

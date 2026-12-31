@@ -1,4 +1,5 @@
 // src/app/api/admin/members/route.ts
+import { createHash } from 'crypto'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireStaffApi } from '@/lib/fit/auth'
@@ -22,7 +23,7 @@ export async function GET() {
     // Send links to the photos, not the photos, to keep this response small.
     const rows = members.map((member) => ({
       ...member,
-      avatar: member.avatar && `/api/admin/members/${member.id}/photo`,
+      avatar: member.avatar && `/api/admin/members/${member.id}/photo?v=${createHash("md5").update(member.avatar).digest("hex").slice(0, 8)}`,
     }))
     return NextResponse.json({ members: rows }, { status: 200 })
   } catch (error: any) {

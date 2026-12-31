@@ -60,7 +60,7 @@ export default function LoginPage() {
   return (
     <div data-fit className="flex flex-col min-h-screen bg-background">
       {/* Header */}
-      <header className="px-6 py-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
+      <header className="px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
         <span className="font-bold text-lg tracking-tight">Zoro Fit</span>
       </header>
 

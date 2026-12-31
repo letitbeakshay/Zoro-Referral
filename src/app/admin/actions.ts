@@ -10,6 +10,7 @@ import { nextReferralCode, syncMemberExpiry } from "@/lib/fit/data"
 import { isYmd, toDate, todayIn } from "@/lib/fit/dates"
 import { normalizePhone } from "@/lib/fit/phone"
 import { BLOOD_GROUPS, LEAD_SOURCES } from "@/lib/fit/options"
+import { isSmallPhoto } from "@/lib/fit/photo"
 
 export type ActionResult = { error: string; field?: string } | void
 
@@ -60,6 +61,12 @@ const memberSchema = z.object({
     .refine((v) => v === "" || BLOOD_GROUPS.includes(v), "Choose a blood group")
     .transform((v) => v || null),
   notes: optionalText(1000),
+  // Only sent when the photo was changed on the form; empty means it was removed.
+  avatar: z
+    .string()
+    .refine((v) => v === "" || isSmallPhoto(v), "That photo could not be used. Try another one.")
+    .transform((v) => v || null)
+    .optional(),
 })
 const memberEditSchema = memberSchema.extend({
   balanceDue: money.transform((v) => v ?? new Prisma.Decimal(0)),

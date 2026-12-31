@@ -1,12 +1,10 @@
-import type { Metadata } from "next"
 import { Shell } from "@/components/fit/Shell"
+import { appMetadata, appViewport } from "@/lib/fit/app-metadata"
 import { requireStaff } from "@/lib/fit/auth"
 import { prisma } from "@/lib/prisma"
 
-export const metadata: Metadata = {
-  title: { template: "%s | Zoro Fit", default: "Zoro Fit" },
-  description: "Leads, members and renewals for your gym.",
-}
+export const metadata = appMetadata
+export const viewport = appViewport
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff()

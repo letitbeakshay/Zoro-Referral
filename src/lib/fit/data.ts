@@ -1,5 +1,5 @@
 import "server-only"
-import type { Prisma } from "@prisma/client"
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { addDays, CONTACT_PAUSE_DAYS, EXPIRING_DAYS, RECENTLY_EXPIRED_DAYS, toDate } from "./dates"
 
@@ -95,12 +95,16 @@ function notContactedLately(today: string): Prisma.MemberWhereInput {
 
 /** Adds a photo URL to each member who has one, without loading the photos themselves. */
 export async function withPhotos<T extends { id: string }>(gymId: string, members: T[]) {
-  const rows = await prisma.member.findMany({
-    where: { gymId, id: { in: members.map((m) => m.id) }, avatar: { not: null } },
-    select: { id: true },
+  if (!members.length) return []
+  // Browsers keep photos for a week, so the URL changes when the photo does.
+  const rows = await prisma.$queryRaw<{ id: string; version: string }[]>`
+    SELECT id, LEFT(MD5(avatar), 8) AS version FROM members
+    WHERE gym_id = ${gymId} AND avatar IS NOT NULL AND id IN (${Prisma.join(members.map((m) => m.id))})`
+  const versions = new Map(rows.map((row) => [row.id, row.version]))
+  return members.map((m) => {
+    const version = versions.get(m.id)
+    return { ...m, photo: version ? `/api/admin/members/${m.id}/photo?v=${version}` : null }
   })
-  const ids = new Set(rows.map((row) => row.id))
-  return members.map((m) => ({ ...m, photo: ids.has(m.id) ? `/api/admin/members/${m.id}/photo` : null }))
 }
 
 export type UsualPlan = { name: string; days: number; amount: number | null }
