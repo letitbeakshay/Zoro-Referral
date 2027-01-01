@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { FileText, Pencil, Phone, Trash2 } from "lucide-react"
-import { ViewTransition } from "react"
 import { createInvoice, deleteMembership } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
 import { ActivityLog } from "@/components/fit/ActivityLog"
+import { MemberPhoto } from "@/components/fit/MemberPhoto"
 import { PaymentCard } from "@/components/fit/PaymentCard"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { Avatar, Empty, PageHeader, Pill, Section } from "@/components/fit/ui"
@@ -59,9 +59,9 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
 
       <section className="space-y-6 rounded-[2rem] bg-linear-to-b from-[#333337] to-[#0d0d0f] p-5 text-white">
         <div className="flex items-center gap-4">
-          <ViewTransition name={`member-${id}`} share="morph" default="none">
+          <MemberPhoto memberId={id} name={member.name} hasPhoto={Boolean(member.avatar)}>
             <Avatar name={member.name} src={member.avatar} size="lg" />
-          </ViewTransition>
+          </MemberPhoto>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xl font-semibold tracking-tight">{member.name}</p>
             <p className="text-white/70 tabular-nums">{displayPhone(member.phone)}</p>
@@ -111,7 +111,7 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
                   </div>
                   {invoice ? (
                     <div className="mt-2 flex gap-2 pr-3">
-                      <Link href={`/admin/members/${id}/invoice/${invoice.id}`} transitionTypes={["nav-forward"]} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-background px-3 text-sm font-medium hover:bg-accent"><FileText className="size-4 shrink-0" /> <span className="truncate">{invoiceNumber(invoice.number)}</span></Link>
+                      <Link href={`/admin/members/${id}/invoice/${invoice.id}`} prefetch className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-background px-3 text-sm font-medium hover:bg-accent"><FileText className="size-4 shrink-0" /> <span className="truncate">{invoiceNumber(invoice.number)}</span></Link>
                       <WhatsAppButton name={`${member.name} the invoice`} memberId={id} invoice={invoiceNumber(invoice.number)} href={whatsappLink(member.phone, invoiceMessage({
                         name: member.name, planName: item.planName, endsOn: toYmd(item.endsOn), total: Number(invoice.total),
                         paid: Number(invoice.total.minus(balances.get(invoice.id) ?? 0)), balance: Number(balances.get(invoice.id) ?? 0),

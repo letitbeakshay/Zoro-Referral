@@ -58,7 +58,6 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
                 href={`/admin/members/${member.id}`}
                 name={member.name}
                 photo={member.photo}
-                morph={`member-${member.id}`}
                 detail={reachOut && member.lastContactedOn ? `Messaged ${formatDate(toYmd(member.lastContactedOn))}` : member.expiresOn ? `${member.planName} · ${formatDate(toYmd(member.expiresOn))}` : displayPhone(member.phone)}
                 pill={show === "dues" ? { label: `Owes ${formatMoney(member.balanceDue)}`, tone: "warn" } : expiryStatus(member.expiresOn, today)}
                 action={reachOut && <WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}

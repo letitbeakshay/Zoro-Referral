@@ -273,6 +273,15 @@ export async function updateMember(id: string, form: FormData): Promise<ActionRe
   redirect(`/admin/members/${id}`)
 }
 
+/** Replaces a member's photo, straight from the camera on their page. */
+export async function setMemberPhoto(id: string, photo: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  if (!isSmallPhoto(photo)) return { error: "That photo could not be used. Try another one." }
+  const { count } = await prisma.member.updateMany({ where: { id, gymId: staff.gymId }, data: { avatar: photo } })
+  if (!count) return { error: "This member no longer exists" }
+  revalidatePath("/admin", "layout")
+}
+
 export async function addMembership(memberId: string, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff()
   const { data, failure } = parse(membershipSchema, form)

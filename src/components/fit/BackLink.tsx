@@ -12,7 +12,7 @@ export function rememberList(path: string, search: string) {
 
 export function BackLink({ href }: { href: string }) {
   return (
-    <Link href={href + (lastSearch.get(href) ?? "")} transitionTypes={["nav-back"]} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent">
+    <Link href={href + (lastSearch.get(href) ?? "")} prefetch aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent">
       <ArrowLeft className="size-5" />
     </Link>
   )

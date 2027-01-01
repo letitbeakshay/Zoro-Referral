@@ -113,6 +113,24 @@ body {
   min-height: 100dvh;
 }
 
+/* Zoro Fit behaves like an app: no white showing when pulled past the top, no
+   text resizing when the phone turns, and no zoom on a quick double tap. */
+html:has([data-fit]) {
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+/* iPhones zoom the whole page in, and leave it there, when a field's text is
+   smaller than 16px. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(1rem, 16px) !important; }
+}
+
+/* Shown only if a tapped page isn't ready almost at once, so it never flickers. */
+.fit-opening { animation: fit-fade 80ms linear 70ms backwards; }
+
 /* Glassmorphism custom styles */
 .glass-panel {
   background: rgba(255, 255, 255, 0.7);
@@ -152,32 +170,6 @@ body {
   .fit-sheet[data-state="closed"] { animation: fit-out 150ms ease-in forwards; }
 }
 @keyframes fit-out { to { opacity: 0; } }
-
-/* Zoro Fit: moving between pages. Opening something slides forward, Back slides
-   back, and a member's photo glides from the list into their page. */
-::view-transition { pointer-events: none; }
-::view-transition-old(.nav-forward), ::view-transition-new(.nav-back) { --slide: -40px; }
-::view-transition-new(.nav-forward), ::view-transition-old(.nav-back) { --slide: 40px; }
-::view-transition-old(.nav-forward), ::view-transition-old(.nav-back) {
-  animation: 120ms ease-in both fit-out, 280ms ease-in-out both fit-slide-out;
-}
-::view-transition-new(.nav-forward), ::view-transition-new(.nav-back) {
-  animation: 180ms ease-out 80ms both fit-fade, 280ms ease-in-out both fit-slide-in;
-}
-::view-transition-group(.morph) { animation-duration: 280ms; }
-::view-transition-old(.row-leave) { animation: 220ms ease-in both fit-out, 220ms ease-in both fit-slide-away; }
-::view-transition-group(fit-nav) { animation: none; z-index: 100; }
-::view-transition-old(fit-nav) { display: none; }
-::view-transition-new(fit-nav) { animation: none; }
-@keyframes fit-slide-out { to { translate: var(--slide); } }
-@keyframes fit-slide-in { from { translate: var(--slide); } }
-@keyframes fit-slide-away { to { translate: 60px; } }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) {
-    animation-duration: 0s !important;
-    animation-delay: 0s !important;
-  }
-}
 
 /* Success check, by Transitions.dev (transitions.dev/transitions/success-check) */
 :root {

@@ -1,9 +1,8 @@
-import { ViewTransition } from "react"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BackLink } from "./BackLink"
-import { LinkPending } from "./LinkPending"
+import { OpeningPage } from "./OpeningPage"
 import type { Tone } from "@/lib/fit/dates"
 
 const TONES: Record<Tone, string> = {
@@ -54,22 +53,19 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
   )
 }
 
-export function PersonRow({ href, name, photo, detail, pill, action, morph }: {
+export function PersonRow({ href, name, photo, detail, pill, action }: {
   href: string
   name: string
   photo?: string | null
   detail: string
   pill: { label: string; tone: Tone }
   action?: React.ReactNode
-  /** Names the photo so it glides into the same name on the next page. Must be unique on the page. */
-  morph?: string
 }) {
-  const avatar = <Avatar name={name} src={photo} />
   return (
     <li className="flex items-center rounded-2xl bg-muted transition hover:bg-accent has-[a:first-child:active]:scale-[0.99]">
-      <Link href={href} transitionTypes={["nav-forward"]} className="relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
-        <LinkPending />
-        {morph ? <ViewTransition name={morph} share="morph" default="none">{avatar}</ViewTransition> : avatar}
+      <Link href={href} prefetch className="relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+        <OpeningPage title={href.startsWith("/admin/leads") ? "Lead" : "Member"} name={name} photo={photo} />
+        <Avatar name={name} src={photo} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-medium">{name}</span>

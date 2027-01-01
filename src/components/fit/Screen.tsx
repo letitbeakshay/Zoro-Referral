@@ -1,12 +1,7 @@
-import { ViewTransition } from "react"
-
-const DIRECTION = { "nav-forward": "nav-forward", "nav-back": "nav-back", default: "none" }
-
-/** Wraps a page so opening something slides forward and Back slides back. */
+/**
+ * Wraps a page. There is deliberately no animation between pages: the browser
+ * ignores taps while one runs, and the next page has to wait for it to end.
+ */
 export function Screen({ className, children }: { className: string; children: React.ReactNode }) {
-  return (
-    <ViewTransition enter={DIRECTION} exit={DIRECTION} default="none">
-      <div className={className}>{children}</div>
-    </ViewTransition>
-  )
+  return <div className={className}>{children}</div>
 }

@@ -1,6 +1,8 @@
 // src/app/login/page.tsx
 "use client"
 
+import { StatusStrip } from "@/components/fit/StatusStrip"
+
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { Lock, Mail, Dumbbell, ShieldAlert } from "lucide-react"
@@ -58,9 +60,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div data-fit className="flex flex-col min-h-screen bg-background">
+    <div data-fit className="flex flex-col min-h-dvh bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <StatusStrip />
       {/* Header */}
-      <header className="px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-0 z-10">
+      <header className="px-6 py-5 flex items-center border-b border-border bg-card/60 backdrop-blur-md sticky top-[env(safe-area-inset-top)] z-10">
         <span className="font-bold text-lg tracking-tight">Zoro Fit</span>
       </header>
 

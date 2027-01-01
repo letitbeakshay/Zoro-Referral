@@ -59,7 +59,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
           <ul className="space-y-2">
             {payments.map((payment) => (
               <li key={payment.id} className="flex items-center rounded-2xl bg-muted">
-                <Link href={`/admin/members/${payment.member.id}`} transitionTypes={["nav-forward"]} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 hover:bg-accent">
+                <Link href={`/admin/members/${payment.member.id}`} prefetch className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 hover:bg-accent">
                   <Avatar name={payment.member.name} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{payment.member.name}</span>

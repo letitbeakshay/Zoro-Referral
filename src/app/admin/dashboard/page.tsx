@@ -1,4 +1,3 @@
-import { ViewTransition } from "react"
 import Form from "next/form"
 import Link from "next/link"
 import { ChevronRight, LogOut, Search } from "lucide-react"
@@ -83,7 +82,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <Link href="/admin/money" transitionTypes={["nav-forward"]} className="flex items-center gap-4 rounded-3xl bg-muted p-5 transition hover:bg-accent">
+      <Link href="/admin/money" prefetch className="flex items-center gap-4 rounded-3xl bg-muted p-5 transition hover:bg-accent">
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-muted-foreground">Received in {formatMonth(thisMonth.month)}</span>
           <span className="block text-3xl font-medium tracking-tight"><AnimatedNumber id="home:money" value={thisMonth.total} format="money" /></span>
@@ -96,8 +95,8 @@ export default async function HomePage() {
           {renewals.length ? (
             <ul className="space-y-2">
               {renewals.map((member) => (
-                <ViewTransition key={member.id} exit="row-leave" update="auto" default="none">
-                  <PersonRow
+                <PersonRow
+                    key={member.id}
                     href={`/admin/members/${member.id}`}
                     name={member.name}
                     photo={member.photo}
@@ -105,7 +104,6 @@ export default async function HomePage() {
                     pill={expiryStatus(member.expiresOn, today)}
                     action={<WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}
                   />
-                </ViewTransition>
               ))}
             </ul>
           ) : (
@@ -121,8 +119,8 @@ export default async function HomePage() {
             {dues.length ? (
               <ul className="space-y-2">
                 {dues.map((member) => (
-                  <ViewTransition key={member.id} exit="row-leave" update="auto" default="none">
-                    <PersonRow
+                  <PersonRow
+                      key={member.id}
                       href={`/admin/members/${member.id}`}
                       name={member.name}
                       photo={member.photo}
@@ -130,7 +128,6 @@ export default async function HomePage() {
                       pill={{ label: `Owes ${formatMoney(member.balanceDue)}`, tone: "warn" }}
                       action={<WhatsAppButton name={member.name} memberId={member.id} href={whatsappLink(member.phone, memberMessage(member, gym.name, today))} />}
                     />
-                  </ViewTransition>
                 ))}
               </ul>
             ) : (

@@ -310,7 +310,7 @@ export default function AdminMembersPage() {
       </div>
 
       {/* Stats Cards Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="rounded-2xl">
           <CardContent className="pt-6">
             <p className="text-xs font-semibold text-muted-foreground uppercase">Total Members</p>
@@ -513,7 +513,7 @@ export default function AdminMembersPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex gap-2 w-full">
+                <div className="mt-4 flex flex-wrap gap-2 w-full">
                   <Button 
                     onClick={() => openEditModal(member)} 
                     variant="outline" 

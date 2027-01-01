@@ -9,7 +9,7 @@ export const appMetadata: Metadata = {
   description: "Leads, members, renewals and payments for your gym.",
   applicationName: "Zoro Fit",
   manifest: "/app.webmanifest",
-  appleWebApp: { capable: true, title: "Zoro Fit", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Zoro Fit", statusBarStyle: "black-translucent" },
   icons: { icon: "/favicon.ico", apple: "/app-icon-180.png" },
   // Safari only learned the standard name for this recently.
   other: { "apple-mobile-web-app-capable": "yes" },
@@ -19,5 +19,5 @@ export const appViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: "#333337", // the top of the Home header, so the clock area matches it
 }
