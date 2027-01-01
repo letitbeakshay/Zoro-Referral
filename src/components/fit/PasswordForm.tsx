@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/components/ui/toast"
+import { signOutOtherPhones } from "@/app/admin/actions"
 import { ActionForm } from "./ActionForm"
 import { Field } from "./ui"
 
@@ -36,7 +37,8 @@ export function PasswordForm({ email }: { email: string }) {
         if (error.code === "weak_password") return { error: "That password is too easy to guess. Try a longer one.", field: "next" }
         return { error: "The password wasn't changed. Please try again." }
       }
-      await auth.signOut({ scope: "others" }) // the change itself is already saved if this fails
+      // The change is already saved, so a failure here isn't an error.
+      await Promise.allSettled([signOutOtherPhones(), auth.signOut()])
     } catch {
       return { error: "Couldn't reach the server. Check your connection and try again." }
     }
@@ -54,7 +56,7 @@ export function PasswordForm({ email }: { email: string }) {
       <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm font-medium">
         <input type="checkbox" checked={show} onChange={(event) => setShow(event.target.checked)} className="size-5 accent-primary" /> Show passwords
       </label>
-      <p className="text-sm text-muted-foreground">Other phones using this login will have to sign in again with the new password, within about an hour.</p>
+      <p className="text-sm text-muted-foreground">Other phones using this login will have to sign in again with the new password.</p>
     </ActionForm>
   )
 }

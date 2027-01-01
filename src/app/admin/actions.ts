@@ -10,6 +10,7 @@ import { nextReferralCode, syncMemberExpiry } from "@/lib/fit/data"
 import { formatDate, isYmd, toDate, todayIn } from "@/lib/fit/dates"
 import { normalizePhone } from "@/lib/fit/phone"
 import { issueInvoice } from "@/lib/fit/invoices"
+import { endOtherSessions } from "@/lib/fit/session"
 import { ACTIVITY_KINDS, BLOOD_GROUPS, LEAD_SOURCES, PAYMENT_METHODS } from "@/lib/fit/options"
 import { isSmallPhoto } from "@/lib/fit/photo"
 
@@ -512,4 +513,10 @@ export async function updateGym(form: FormData): Promise<ActionResult> {
   })
   revalidatePath("/admin", "layout")
   redirect("/admin/profile")
+}
+
+/** After a password change, so a phone that was lost or shared can't stay signed in. */
+export async function signOutOtherPhones(): Promise<void> {
+  const staff = await requireStaff()
+  await endOtherSessions(staff.userId)
 }

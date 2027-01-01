@@ -55,9 +55,22 @@ model GymStaff {
   name      String?
   avatar    String?  // Base64 profile photo
   createdAt DateTime @default(now()) @map("created_at")
+  sessions  StaffSession[]
 
   @@index([gymId])
   @@map("gym_staff")
+}
+
+// One signed-in phone or browser. See src/lib/fit/session.ts.
+model StaffSession {
+  id         String   @id // hash of the key in the phone's cookie
+  userId     String   @map("user_id")
+  staff      GymStaff @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+
+  @@index([userId])
+  @@map("staff_sessions")
 }
 
 model Lead {
