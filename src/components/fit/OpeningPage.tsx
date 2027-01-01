@@ -16,7 +16,7 @@ export function OpeningPage({ title, name, photo }: { title: string; name: strin
     <div data-opening role="status" aria-label={`Opening ${name}`} className="fit-opening fixed inset-0 z-20 overflow-hidden bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:left-64 md:px-8 md:pt-8">
       <div aria-hidden className="mx-auto max-w-5xl">
         <div className="max-w-2xl space-y-4">
-          <div className="flex min-h-11 items-center gap-3">
+          <div className="fit-top flex min-h-11 items-center gap-3">
             <span className="-ml-1 flex size-11 items-center justify-center rounded-full bg-muted"><ArrowLeft className="size-5" /></span>
             <span className="text-2xl font-semibold tracking-tight">{title}</span>
           </div>

@@ -122,6 +122,30 @@ html:has([data-fit]) {
   touch-action: manipulation;
 }
 
+/* iOS paints the area behind the clock with the page's own background when it
+   doesn't let the page draw there, so that has to be dark too. StatusStrip puts
+   the light background back under the lower half of the screen. The invoice
+   customers open ("paper") is an ordinary light web page. */
+@media screen {
+  html:has([data-fit]):not(:has([data-fit="paper"])),
+  html:has([data-fit]):not(:has([data-fit="paper"])) body { background-color: #333337; }
+}
+
+/* The dark header on phones. Its shadow fills everything above and beside it. */
+@media screen and (width < 48rem) {
+  .fit-top {
+    --color-primary: #ffffff;
+    --color-primary-foreground: #0d0d0f;
+    --color-muted: rgb(255 255 255 / 0.16);
+    --color-accent: rgb(255 255 255 / 0.26);
+    padding-bottom: 1rem;
+    color: #ffffff;
+    background: #333337;
+    box-shadow: 0 0 0 100vmax #333337;
+    clip-path: inset(-100vmax -100vmax 0);
+  }
+}
+
 /* iPhones zoom the whole page in, and leave it there, when a field's text is
    smaller than 16px. */
 @media (pointer: coarse) {

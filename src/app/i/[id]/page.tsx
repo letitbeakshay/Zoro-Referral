@@ -28,7 +28,7 @@ export default async function PublicInvoicePage({ params }: PageProps<"/i/[id]">
   const found = await load((await params).id)
   if (!found) notFound()
   return (
-    <div data-fit className="min-h-dvh bg-muted px-4 py-6 print:bg-white print:p-0">
+    <div data-fit="paper" className="min-h-dvh bg-muted px-4 py-6 print:bg-white print:p-0">
       <main className="mx-auto max-w-xl space-y-4">
         <Invoice {...found} />
         <PrintButton />

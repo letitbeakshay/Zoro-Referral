@@ -45,7 +45,7 @@ export function Avatar({ name, src, size = "md" }: { name: string; src?: string 
 
 export function PageHeader({ title, back, action }: { title: string; back?: string; action?: React.ReactNode }) {
   return (
-    <header className="flex min-h-11 items-center gap-3 print:hidden">
+    <header className="fit-top flex min-h-11 items-center gap-3 print:hidden">
       {back && <BackLink href={back} />}
       <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">{title}</h1>
       {action}
