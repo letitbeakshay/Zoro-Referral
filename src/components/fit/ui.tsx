@@ -1,7 +1,8 @@
 import { ViewTransition } from "react"
 import Link from "next/link"
-import { ArrowLeft, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { BackLink } from "./BackLink"
 import { LinkPending } from "./LinkPending"
 import type { Tone } from "@/lib/fit/dates"
 
@@ -45,12 +46,8 @@ export function Avatar({ name, src, size = "md" }: { name: string; src?: string 
 
 export function PageHeader({ title, back, action }: { title: string; back?: string; action?: React.ReactNode }) {
   return (
-    <header className="flex min-h-11 items-center gap-3">
-      {back && (
-        <Link href={back} transitionTypes={["nav-back"]} aria-label="Back" className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent">
-          <ArrowLeft className="size-5" />
-        </Link>
-      )}
+    <header className="flex min-h-11 items-center gap-3 print:hidden">
+      {back && <BackLink href={back} />}
       <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">{title}</h1>
       {action}
     </header>
@@ -113,37 +110,6 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
     </div>
-  )
-}
-
-export function FilterChips({ basePath, filters, counts, current, query }: {
-  basePath: string
-  filters: Record<string, string>
-  counts: Record<string, number>
-  current: string
-  query: string
-}) {
-  return (
-    <nav aria-label="Filter" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-      {Object.entries(filters).map(([key, label]) => {
-        const params = new URLSearchParams({ show: key, ...(query ? { q: query } : {}) })
-        const active = key === current
-        return (
-          <Link
-            key={key}
-            href={`${basePath}?${params}`}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition",
-              active ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent"
-            )}
-          >
-            {label}
-            <span className={cn("tabular-nums", active ? "text-white/65" : "text-muted-foreground")}>{counts[key]}</span>
-          </Link>
-        )
-      })}
-    </nav>
   )
 }
 

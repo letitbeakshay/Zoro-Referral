@@ -28,6 +28,25 @@ export function memberMessage(member: MemberInfo, gymName: string, today: string
   return parts.join(" ")
 }
 
+export function invoiceMessage(invoice: {
+  name: string; planName: string; endsOn: string; total: number; paid: number; balance: number; number: string; url: string; gymName: string
+}): string {
+  return [
+    `Hello ${invoice.name},`,
+    "",
+    `Your ${invoice.planName} membership is added and runs until ${formatDate(invoice.endsOn)}.`,
+    `Amount: ${formatMoney(invoice.total)}`,
+    `Paid: ${formatMoney(invoice.paid)}`,
+    `Balance: ${formatMoney(invoice.balance)}`,
+    "",
+    `Your invoice ${invoice.number}:`,
+    invoice.url,
+    "",
+    "Thank you",
+    invoice.gymName,
+  ].join("\n")
+}
+
 export function leadMessage(name: string, gymName: string): string {
   return `Hi ${name}, this is ${gymName}. Thanks for your interest in joining. When would you like to visit?`
 }

@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils"
 import type { UsualPlan } from "@/lib/fit/data"
 import { daysBetween, isYmd, membershipEnd } from "@/lib/fit/dates"
 import { formatMoney } from "@/lib/fit/money"
-import { Field } from "./ui"
+import { PAYMENT_METHODS } from "@/lib/fit/options"
+import { Choice, Field } from "./ui"
 
 const DURATIONS = [
   { days: 30, label: "1 month" },
@@ -77,6 +78,7 @@ export function MembershipFields({ defaultStart, defaultPlan = "", plans }: {
         <Field label="Paid now" hint="₹" name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="1499" autoComplete="off" />
         <Field label="Still to pay" hint="₹, if any" name="due" inputMode="decimal" placeholder="0" autoComplete="off" />
       </div>
+      <Choice label="Paid by" name="method" options={Object.fromEntries(PAYMENT_METHODS.map((item) => [item, item]))} />
     </div>
   )
 }

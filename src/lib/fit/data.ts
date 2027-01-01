@@ -61,7 +61,7 @@ export const memberListSelect = {
 } satisfies Prisma.MemberSelect
 
 /** One query for every filter's count. Keep the conditions in step with memberFilterWhere(). */
-export async function countMembers(gymId: string, today: string) {
+export async function countMembers(gymId: string, today: string, query = "") {
   const soon = addDays(today, EXPIRING_DAYS)
   const recent = addDays(today, -RECENTLY_EXPIRED_DAYS)
   const [row] = await prisma.$queryRaw<(Record<MemberFilter, number> & { owed: number })[]>`
@@ -73,7 +73,7 @@ export async function countMembers(gymId: string, today: string) {
            (COUNT(*) FILTER (WHERE expires_on < ${recent}::date))::int AS expired,
            (COUNT(*) FILTER (WHERE expires_on IS NULL))::int AS none,
            COALESCE(SUM(balance_due), 0)::float8 AS owed
-    FROM members WHERE gym_id = ${gymId}`
+    FROM members WHERE gym_id = ${gymId} ${searchSql(query, true)}`
   return row
 }
 
@@ -139,6 +139,7 @@ export async function monthlyMoney(gymId: string, today: string): Promise<MonthT
 // Leads --------------------------------------------------------------------
 
 export const LEAD_FILTERS = {
+  all: "All",
   open: "Open",
   due: "Due now",
   converted: "Joined",
@@ -147,25 +148,66 @@ export const LEAD_FILTERS = {
 export type LeadFilter = keyof typeof LEAD_FILTERS
 
 export function leadFilterWhere(filter: LeadFilter, today: string): Prisma.LeadWhereInput {
+  if (filter === "all") return {}
   if (filter === "due") return { status: "open", followUpOn: { lte: toDate(today) } }
   return { status: filter }
 }
 
-export async function countLeads(gymId: string, today: string) {
+export async function countLeads(gymId: string, today: string, query = "") {
   const [row] = await prisma.$queryRaw<Record<LeadFilter, number>[]>`
-    SELECT (COUNT(*) FILTER (WHERE status = 'open'))::int AS open,
+    SELECT COUNT(*)::int AS "all",
+           (COUNT(*) FILTER (WHERE status = 'open'))::int AS open,
            (COUNT(*) FILTER (WHERE status = 'open' AND follow_up_on <= ${today}::date))::int AS due,
            (COUNT(*) FILTER (WHERE status = 'converted'))::int AS converted,
            (COUNT(*) FILTER (WHERE status = 'lost'))::int AS lost
-    FROM leads WHERE gym_id = ${gymId}`
+    FROM leads WHERE gym_id = ${gymId} ${searchSql(query, false)}`
   return row
 }
 
-/** Matches names, member IDs, and phone numbers typed with spaces or +91. */
-export function searchTerms(query: string): { text: string; digits: string | null } {
+// Search -------------------------------------------------------------------
+
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&")
+
+/** Words to find in the name, in any order, and the digits if it looks like a phone number. */
+function searchTerms(query: string): { text: string; words: string[]; digits: string | null } {
   const text = query.trim()
-  const digits = text.replace(/\D/g, "")
+  let digits = text.replace(/\D/g, "")
   const looksLikePhone = digits.length >= 3 && /^[\d\s+()-]+$/.test(text)
-  if (!looksLikePhone) return { text, digits: null }
-  return { text, digits: digits.length > 10 ? digits.slice(-10) : digits }
+  if (text.startsWith("+91")) digits = digits.slice(2)
+  else if (digits.length > 10) digits = digits.slice(-10)
+  else if (digits.startsWith("0")) digits = digits.slice(1)
+  return { text: escapeLike(text), words: text.split(/\s+/).map(escapeLike), digits: looksLikePhone && digits ? digits : null }
+}
+
+export function leadSearchWhere(query: string): Prisma.LeadWhereInput {
+  if (!query) return {}
+  const { words, digits } = searchTerms(query)
+  return {
+    OR: [
+      { AND: words.map((word) => ({ name: { contains: word, mode: "insensitive" } })) },
+      ...(digits ? [{ phone: { contains: digits } }] : []),
+    ],
+  }
+}
+
+export function memberSearchWhere(query: string): Prisma.MemberWhereInput {
+  if (!query) return {}
+  const { text, words, digits } = searchTerms(query)
+  return {
+    OR: [
+      { AND: words.map((word) => ({ name: { contains: word, mode: "insensitive" } })) },
+      { membershipId: { contains: text, mode: "insensitive" } },
+      ...(digits ? [{ phone: { contains: digits } }] : []),
+    ],
+  }
+}
+
+/** The same search for the count queries above. Keep in step with the two functions before it. */
+function searchSql(query: string, members: boolean): Prisma.Sql {
+  if (!query) return Prisma.empty
+  const { text, words, digits } = searchTerms(query)
+  const name = Prisma.join(words.map((word) => Prisma.sql`name ILIKE ${`%${word}%`}`), " AND ")
+  return Prisma.sql`AND ((${name})
+    ${members ? Prisma.sql`OR membership_id ILIKE ${`%${text}%`}` : Prisma.empty}
+    ${digits ? Prisma.sql`OR phone LIKE ${`%${digits}%`}` : Prisma.empty})`
 }

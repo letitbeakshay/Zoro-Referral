@@ -149,7 +149,7 @@ export default async function HomePage() {
                   name={lead.name}
                   detail={`${displayPhone(lead.phone)} · ${lead.source}`}
                   pill={followUpStatus(lead.followUpOn, today)}
-                  action={<WhatsAppButton name={lead.name} href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} />}
+                  action={<WhatsAppButton name={lead.name} leadId={lead.id} href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} />}
                 />
               ))}
             </ul>

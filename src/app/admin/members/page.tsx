@@ -1,12 +1,12 @@
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import type { Prisma } from "@prisma/client"
-import { SearchBox } from "@/components/fit/SearchBox"
+import { ListControls } from "@/components/fit/ListControls"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
-import { buttonStyles, Empty, FilterChips, PageHeader, PersonRow } from "@/components/fit/ui"
+import { buttonStyles, Empty, PageHeader, PersonRow } from "@/components/fit/ui"
 import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
-import { countMembers, MEMBER_FILTERS, memberFilterWhere, memberListSelect, searchTerms, withPhotos, type MemberFilter } from "@/lib/fit/data"
+import { countMembers, MEMBER_FILTERS, memberFilterWhere, memberListSelect, memberSearchWhere, withPhotos, type MemberFilter } from "@/lib/fit/data"
 import { expiryStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
 import { memberMessage } from "@/lib/fit/messages"
 import { formatMoney } from "@/lib/fit/money"
@@ -35,18 +35,10 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   const limit = Math.min(Math.max(Number(params.limit) || PAGE, PAGE), 1000)
   const today = todayIn(gym.timezone)
 
-  const where: Prisma.MemberWhereInput = { gymId, ...memberFilterWhere(show, today) }
-  if (query) {
-    const { text, digits } = searchTerms(query)
-    where.OR = [
-      { name: { contains: text, mode: "insensitive" } },
-      { membershipId: { contains: text, mode: "insensitive" } },
-      ...(digits ? [{ phone: { contains: digits } }] : []),
-    ]
-  }
+  const where: Prisma.MemberWhereInput = { gymId, ...memberFilterWhere(show, today), ...memberSearchWhere(query) }
 
   const [counts, total, members] = await Promise.all([
-    countMembers(gymId, today),
+    countMembers(gymId, today, query),
     prisma.member.count({ where }),
     prisma.member.findMany({ where, orderBy: ORDER[show], select: memberListSelect, take: limit }).then((rows) => withPhotos(gymId, rows)),
   ])
@@ -56,8 +48,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   return (
     <Screen className="space-y-4">
       <PageHeader title="Members" action={<Link href="/admin/members/new" className={`${buttonStyles.primary} h-11 px-4`}><Plus className="size-4.5" /> Add</Link>} />
-      <SearchBox basePath="/admin/members" show={show} query={query} placeholder="Name, phone or member ID" />
-      <FilterChips basePath="/admin/members" filters={MEMBER_FILTERS} counts={counts} current={show} query={query} />
+      <ListControls basePath="/admin/members" filters={MEMBER_FILTERS} counts={counts} current={show} query={query} placeholder="Name, phone or member ID" />
       {members.length ? (
         <>
           <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
@@ -81,7 +72,11 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
           )}
         </>
       ) : query ? (
-        <Empty title={`No match for “${query}”`}>{show !== "all" && "Try the All filter."}</Empty>
+        <Empty title={`No match for “${query}”`}>
+          {show === "all"
+            ? <>They may still be a lead. <Link href={`/admin/leads?${new URLSearchParams({ q: query })}`} className="underline underline-offset-4">Search leads</Link></>
+            : <Link href={`/admin/members?${new URLSearchParams({ q: query })}`} className="underline underline-offset-4">Search all members</Link>}
+        </Empty>
       ) : (
         <Empty title={show === "all" ? "No members yet" : "Nobody here right now"}>
           {show === "all" && <Link href="/admin/members/new" className="underline underline-offset-4">Add your first member</Link>}

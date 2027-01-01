@@ -5,7 +5,8 @@ import { recordPayment } from "@/app/admin/actions"
 import { formatMoney } from "@/lib/fit/money"
 import { ActionForm } from "./ActionForm"
 import { AnimatedNumber } from "./AnimatedNumber"
-import { Field } from "./ui"
+import { PAYMENT_METHODS } from "@/lib/fit/options"
+import { Choice, Field } from "./ui"
 
 /** What a member owes, and a form to take a full or part payment. */
 export function PaymentCard({ memberId, owes }: { memberId: string; owes: number }) {
@@ -40,6 +41,7 @@ export function PaymentCard({ memberId, owes }: { memberId: string; owes: number
           </div>
           <ActionForm key={owes} action={pay} submitLabel="Record payment">
             <Field label="Amount received" hint="₹" name="paid" inputMode="decimal" defaultValue={owes} autoComplete="off" />
+            <Choice label="Paid by" name="method" options={Object.fromEntries(PAYMENT_METHODS.map((item) => [item, item]))} />
           </ActionForm>
         </>
       )}

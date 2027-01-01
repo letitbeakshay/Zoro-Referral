@@ -7,9 +7,10 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { requireStaff, type Staff } from "@/lib/fit/auth"
 import { nextReferralCode, syncMemberExpiry } from "@/lib/fit/data"
-import { isYmd, toDate, todayIn } from "@/lib/fit/dates"
+import { formatDate, isYmd, toDate, todayIn } from "@/lib/fit/dates"
 import { normalizePhone } from "@/lib/fit/phone"
-import { BLOOD_GROUPS, LEAD_SOURCES } from "@/lib/fit/options"
+import { issueInvoice } from "@/lib/fit/invoices"
+import { ACTIVITY_KINDS, BLOOD_GROUPS, LEAD_SOURCES, PAYMENT_METHODS } from "@/lib/fit/options"
 import { isSmallPhoto } from "@/lib/fit/photo"
 
 export type ActionResult = { error: string; field?: string } | void
@@ -37,6 +38,7 @@ const money = z
   .trim()
   .refine((v) => /^(\d{1,8}(\.\d{1,2})?)?$/.test(v), "Enter the amount as a number")
   .transform((v) => (v ? new Prisma.Decimal(v) : null))
+const method = z.string().refine((v) => PAYMENT_METHODS.includes(v), "Choose how they paid").optional()
 const name = z.string().trim().min(2, "Enter the person's name").max(80, "That name is too long")
 
 const leadSchema = z.object({
@@ -79,6 +81,7 @@ const membershipSchema = z
     endsOn: requiredDate,
     amount: money,
     due: money.transform((v) => v ?? new Prisma.Decimal(0)),
+    method,
   })
   .refine((v) => v.endsOn >= v.startsOn, {
     message: "The end date is before the start date",
@@ -104,18 +107,28 @@ function audit(tx: Prisma.TransactionClient, staff: Staff, action: string, detai
   })
 }
 
-/** Saves a membership together with the payment taken for it. */
+/** Adds a line the app writes itself to a lead's or member's activity. */
+function logEvent(tx: Prisma.TransactionClient, staff: Staff, who: { leadId: string } | { memberId: string }, body: string) {
+  return tx.activity.create({ data: { ...who, gymId: staff.gymId, kind: "event", body, createdBy: staff.email } })
+}
+
+/** Saves a membership together with the payment taken for it and its invoice. */
 async function sellMembership(
   tx: Prisma.TransactionClient,
   staff: Staff,
   memberId: string,
-  data: { planName: string; startsOn: Date; endsOn: Date; amount: Prisma.Decimal | null }
+  { due, method, ...data }: { planName: string; startsOn: Date; endsOn: Date; amount: Prisma.Decimal | null; due: Prisma.Decimal; method?: string }
 ) {
+  const today = toDate(todayIn(staff.gym.timezone))
+  const paid = data.amount ?? new Prisma.Decimal(0)
   const membership = await tx.membership.create({ data: { ...data, gymId: staff.gymId, memberId } })
-  if (data.amount?.gt(0)) {
+  if (paid.gt(0)) {
     await tx.payment.create({
-      data: { gymId: staff.gymId, memberId, membershipId: membership.id, kind: "membership", amount: data.amount, paidOn: toDate(todayIn(staff.gym.timezone)) },
+      data: { gymId: staff.gymId, memberId, membershipId: membership.id, kind: "membership", amount: paid, method, paidOn: today },
     })
+  }
+  if (paid.plus(due).gt(0)) {
+    await issueInvoice(tx, membership.id, { paid, due, method: paid.gt(0) ? method ?? null : null, issuedOn: today })
   }
 }
 
@@ -159,9 +172,10 @@ export async function updateLead(id: string, form: FormData): Promise<ActionResu
 export async function setFollowUp(id: string, date: string): Promise<ActionResult> {
   const staff = await requireStaff()
   if (!isYmd(date)) return { error: "Enter a valid date" }
-  const { count } = await prisma.lead.updateMany({
-    where: { id, gymId: staff.gymId },
-    data: { followUpOn: toDate(date) },
+  const count = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.lead.updateMany({ where: { id, gymId: staff.gymId }, data: { followUpOn: toDate(date) } })
+    if (count) await logEvent(tx, staff, { leadId: id }, `Follow-up set for ${formatDate(date)}`)
+    return count
   })
   if (!count) return { error: "This lead no longer exists" }
   revalidatePath("/admin", "layout")
@@ -170,9 +184,10 @@ export async function setFollowUp(id: string, date: string): Promise<ActionResul
 export async function setLeadStatus(id: string, status: "open" | "lost"): Promise<ActionResult> {
   const staff = await requireStaff()
   if (status !== "open" && status !== "lost") return { error: "Unknown status" }
-  const { count } = await prisma.lead.updateMany({
-    where: { id, gymId: staff.gymId, status: { not: "converted" } },
-    data: { status },
+  const count = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.lead.updateMany({ where: { id, gymId: staff.gymId, status: { not: "converted" } }, data: { status } })
+    if (count) await logEvent(tx, staff, { leadId: id }, status === "lost" ? "Marked as not interested" : "Reopened")
+    return count
   })
   if (!count) return { error: "This lead can't be changed any more" }
   revalidatePath("/admin", "layout")
@@ -200,7 +215,6 @@ export async function createMember(leadId: string | null, form: FormData): Promi
   const withPlan = form.get("withPlan") === "on"
   const plan = withPlan ? parse(membershipSchema, form) : null
   if (plan?.failure) return plan.failure
-  const { due, ...membership } = plan?.data ?? { due: undefined }
 
   let memberId: string
   try {
@@ -208,21 +222,22 @@ export async function createMember(leadId: string | null, form: FormData): Promi
       const member = await tx.member.create({
         data: {
           ...data,
-          balanceDue: due,
+          balanceDue: plan?.data?.due,
           joinedOn: data.joinedOn ?? plan?.data?.startsOn ?? toDate(todayIn(staff.gym.timezone)),
           gymId: staff.gymId,
           referralCode: await nextReferralCode(tx),
         },
       })
-      if ("planName" in membership) {
-        await sellMembership(tx, staff, member.id, membership)
+      if (plan?.data) {
+        await sellMembership(tx, staff, member.id, plan.data)
         await syncMemberExpiry(tx, member.id)
       }
       if (leadId) {
-        await tx.lead.updateMany({
+        const { count } = await tx.lead.updateMany({
           where: { id: leadId, gymId: staff.gymId },
           data: { status: "converted", convertedMemberId: member.id },
         })
+        if (count) await logEvent(tx, staff, { leadId }, "Joined as a member")
       }
       await audit(tx, staff, "MEMBER_CREATE", `Member ${member.name} (${member.referralCode}) added`)
       return member.id
@@ -266,9 +281,8 @@ export async function addMembership(memberId: string, form: FormData): Promise<A
   const found = await prisma.$transaction(async (tx) => {
     const member = await tx.member.findFirst({ where: { id: memberId, gymId: staff.gymId } })
     if (!member) return false
-    const { due, ...membership } = data
-    await sellMembership(tx, staff, memberId, membership)
-    await tx.member.update({ where: { id: memberId }, data: { balanceDue: { increment: due } } })
+    await sellMembership(tx, staff, memberId, data)
+    await tx.member.update({ where: { id: memberId }, data: { balanceDue: { increment: data.due } } })
     await syncMemberExpiry(tx, memberId)
     await audit(tx, staff, "MEMBERSHIP_ADD", `${data.planName} added for ${member.name}`)
     return true
@@ -280,7 +294,7 @@ export async function addMembership(memberId: string, form: FormData): Promise<A
 
 export async function recordPayment(memberId: string, form: FormData): Promise<ActionResult> {
   const staff = await requireStaff()
-  const { data, failure } = parse(z.object({ paid: money }), form)
+  const { data, failure } = parse(z.object({ paid: money, method }), form)
   if (failure) return failure
   const paid = data.paid
   if (!paid?.gt(0)) return { error: "Enter the amount they paid", field: "paid" }
@@ -294,7 +308,7 @@ export async function recordPayment(memberId: string, form: FormData): Promise<A
     if (!count) return false
     const member = await tx.member.findUniqueOrThrow({ where: { id: memberId }, select: { name: true, balanceDue: true } })
     await tx.payment.create({
-      data: { gymId: staff.gymId, memberId, kind: "balance", amount: paid, paidOn: toDate(todayIn(staff.gym.timezone)) },
+      data: { gymId: staff.gymId, memberId, kind: "balance", amount: paid, method: data.method, paidOn: toDate(todayIn(staff.gym.timezone)) },
     })
     await audit(tx, staff, "PAYMENT", `₹${paid} received from ${member.name}, ₹${member.balanceDue} left`)
     return true
@@ -321,16 +335,6 @@ export async function deletePayment(id: string): Promise<ActionResult> {
   revalidatePath("/admin", "layout")
 }
 
-/** Notes that a member was messaged today, which rests them on the Home list. */
-export async function logContact(memberId: string): Promise<ActionResult> {
-  const staff = await requireStaff()
-  await prisma.member.updateMany({
-    where: { id: memberId, gymId: staff.gymId },
-    data: { lastContactedOn: toDate(todayIn(staff.gym.timezone)) },
-  })
-  revalidatePath("/admin", "layout")
-}
-
 export async function deleteMembership(id: string): Promise<ActionResult> {
   const staff = await requireStaff()
   await prisma.$transaction(async (tx) => {
@@ -339,9 +343,70 @@ export async function deleteMembership(id: string): Promise<ActionResult> {
       include: { member: { select: { name: true } } },
     })
     if (!membership) return
+    // Keeps the number used, so no two invoices ever share one.
+    await tx.invoice.updateMany({ where: { membershipId: id }, data: { cancelledAt: new Date() } })
     await tx.membership.delete({ where: { id } })
     await syncMemberExpiry(tx, membership.memberId)
     await audit(tx, staff, "MEMBERSHIP_DELETE", `${membership.planName} removed from ${membership.member.name}`)
   })
+  revalidatePath("/admin", "layout")
+}
+
+/** Makes the invoice for a membership sold before invoices existed. */
+export async function createInvoice(membershipId: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  try {
+    const error = await prisma.$transaction(async (tx) => {
+      const membership = await tx.membership.findFirst({
+        where: { id: membershipId, gymId: staff.gymId },
+        include: { payments: true, invoice: true, member: { include: { invoices: { where: { cancelledAt: null } }, memberships: { orderBy: [{ endsOn: "desc" }, { createdAt: "desc" }], take: 1 } } } },
+      })
+      if (!membership) return "This membership no longer exists"
+      if (membership.invoice) return null
+      const zero = new Prisma.Decimal(0)
+      const paid = membership.payments.length
+        ? membership.payments.reduce((sum, payment) => sum.plus(payment.amount), zero)
+        : membership.amount ?? zero
+      // What they owe belongs to their latest plan, less anything already billed.
+      const { balanceDue, invoices, memberships } = membership.member
+      const billed = invoices.reduce((sum, invoice) => sum.plus(invoice.due), zero)
+      const due = memberships[0]?.id === membershipId ? Prisma.Decimal.max(balanceDue.minus(billed), zero) : zero
+      if (paid.plus(due).lte(0)) return "No amount was recorded for this membership"
+      const method = membership.payments.find((payment) => payment.method)?.method ?? null
+      await issueInvoice(tx, membershipId, { paid, due, method, issuedOn: toDate(todayIn(staff.gym.timezone)) })
+      return null
+    })
+    if (error) return { error }
+  } catch (error) {
+    // A double tap: the first one made it.
+    if (!isDuplicate(error)) throw error
+  }
+  revalidatePath("/admin", "layout")
+}
+
+// Activity -----------------------------------------------------------------
+
+const activitySchema = z.object({
+  kind: z.string().refine((v) => v in ACTIVITY_KINDS, "Choose what this was"),
+  body: z.string().trim().min(1, "Write what was said").max(2000, "Keep this under 2000 characters"),
+})
+
+export async function addActivity(who: { leadId: string } | { memberId: string }, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(activitySchema, form)
+  if (failure) return failure
+  const { gymId } = staff
+  const found = "leadId" in who
+    ? await prisma.lead.count({ where: { id: who.leadId, gymId } })
+    : await prisma.member.count({ where: { id: who.memberId, gymId } })
+  if (!found) return { error: "This person was removed" }
+  const target = "leadId" in who ? { leadId: who.leadId } : { memberId: who.memberId }
+  await prisma.activity.create({ data: { ...target, ...data, gymId, createdBy: staff.email } })
+  revalidatePath("/admin", "layout")
+}
+
+export async function deleteActivity(id: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.activity.deleteMany({ where: { id, gymId: staff.gymId, kind: { not: "event" } } })
   revalidatePath("/admin", "layout")
 }

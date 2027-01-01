@@ -1,16 +1,19 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { MessageCircle, Pencil, Phone } from "lucide-react"
+import { Pencil, Phone } from "lucide-react"
 import { deleteLead, setLeadStatus } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
+import { ActivityLog } from "@/components/fit/ActivityLog"
 import { FollowUpPicker } from "@/components/fit/FollowUpPicker"
 import { Avatar, buttonStyles, PageHeader, Pill } from "@/components/fit/ui"
+import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { followUpStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
 import { INTEREST } from "@/lib/fit/options"
 import { leadMessage } from "@/lib/fit/messages"
 import { displayPhone, telLink, whatsappLink } from "@/lib/fit/phone"
+import { leadTimeline } from "@/lib/fit/timeline"
 import { prisma } from "@/lib/prisma"
 
 export const metadata = { title: "Lead" }
@@ -21,6 +24,7 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
   const lead = await prisma.lead.findFirst({ where: { id, gymId } })
   if (!lead) notFound()
 
+  const timeline = await leadTimeline(gymId, lead, gym.timezone)
   const today = todayIn(gym.timezone)
   const status = followUpStatus(lead.followUpOn, today)
 
@@ -40,7 +44,7 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={telLink(lead.phone)} className="flex h-12 items-center justify-center gap-2 rounded-full bg-white font-medium text-black"><Phone className="size-4.5" /> Call</a>
-          <a href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} target="_blank" rel="noreferrer" className="flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 font-medium"><MessageCircle className="size-4.5" /> WhatsApp</a>
+          <WhatsAppButton name={lead.name} leadId={id} href={whatsappLink(lead.phone, leadMessage(lead.name, gym.name))} className="h-12 rounded-full border border-white/25 font-medium">WhatsApp</WhatsAppButton>
         </div>
       </section>
 
@@ -56,6 +60,8 @@ export default async function LeadPage({ params }: PageProps<"/admin/leads/[id]"
           <FollowUpPicker leadId={id} today={today} />
         </section>
       )}
+
+      <ActivityLog who={{ leadId: id }} entries={timeline} />
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-3xl bg-muted p-5 text-sm">
         <div><dt className="text-muted-foreground">Source</dt><dd className="mt-0.5 font-medium">{lead.source}</dd></div>

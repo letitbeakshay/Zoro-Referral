@@ -1,19 +1,22 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { Pencil, Phone, Trash2 } from "lucide-react"
+import { FileText, Pencil, Phone, Trash2 } from "lucide-react"
 import { ViewTransition } from "react"
-import { deleteMembership } from "@/app/admin/actions"
+import { createInvoice, deleteMembership } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
+import { ActivityLog } from "@/components/fit/ActivityLog"
 import { PaymentCard } from "@/components/fit/PaymentCard"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { Avatar, Empty, PageHeader, Pill, Section } from "@/components/fit/ui"
 import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
 import { expiryStatus, formatDate, todayIn, toYmd } from "@/lib/fit/dates"
-import { memberMessage } from "@/lib/fit/messages"
+import { invoiceBalances, invoiceNumber, invoiceUrl } from "@/lib/fit/invoices"
+import { invoiceMessage, memberMessage } from "@/lib/fit/messages"
 import { formatMoney } from "@/lib/fit/money"
 import { GENDERS } from "@/lib/fit/options"
 import { displayPhone, telLink, whatsappLink } from "@/lib/fit/phone"
+import { memberTimeline } from "@/lib/fit/timeline"
 import { prisma } from "@/lib/prisma"
 
 export const metadata = { title: "Member" }
@@ -21,11 +24,17 @@ export const metadata = { title: "Member" }
 export default async function MemberPage({ params }: PageProps<"/admin/members/[id]">) {
   const { gymId, gym } = await requireStaff()
   const { id } = await params
-  const member = await prisma.member.findFirst({
-    where: { id, gymId },
-    include: { memberships: { orderBy: [{ endsOn: "desc" }, { createdAt: "desc" }] } },
-  })
+  const [member, billing, timeline] = await Promise.all([
+    prisma.member.findFirst({
+      where: { id, gymId },
+      include: { memberships: { orderBy: [{ endsOn: "desc" }, { createdAt: "desc" }], include: { invoice: true } }, invoices: true },
+    }),
+    prisma.gym.findUniqueOrThrow({ where: { id: gymId }, select: { name: true, invoiceName: true } }),
+    memberTimeline(gymId, id, gym.timezone),
+  ])
   if (!member) notFound()
+  const balances = invoiceBalances(member.invoices, member.balanceDue)
+  const urls = new Map(await Promise.all(member.invoices.map(async (invoice) => [invoice.id, await invoiceUrl(invoice.id)] as const)))
 
   const today = todayIn(gym.timezone)
   const status = expiryStatus(member.expiresOn, today)
@@ -81,11 +90,13 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
           <ul className="space-y-2">
             {member.memberships.map((item) => {
               const starts = toYmd(item.startsOn)
+              const { invoice } = item
               const itemStatus = starts > today
                 ? { label: "Upcoming", tone: "plain" as const }
                 : expiryStatus(item.endsOn, today)
               return (
-                <li key={item.id} className="flex items-center gap-2 rounded-2xl bg-muted py-3 pr-1 pl-4">
+                <li key={item.id} className="rounded-2xl bg-muted py-3 pr-1 pl-4">
+                  <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{item.planName}</p>
                     <p className="text-sm text-muted-foreground">
@@ -97,6 +108,19 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
                   <ActionButton action={deleteMembership.bind(null, item.id)} confirm={`Remove the ${item.planName} membership from ${member.name}? Any payment for it is removed too. This can't be undone.`} done="Membership removed" aria-label={`Remove ${item.planName}`} className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-bad">
                     <Trash2 className="size-4.5" />
                   </ActionButton>
+                  </div>
+                  {invoice ? (
+                    <div className="mt-2 flex gap-2 pr-3">
+                      <Link href={`/admin/members/${id}/invoice/${invoice.id}`} transitionTypes={["nav-forward"]} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-background px-3 text-sm font-medium hover:bg-accent"><FileText className="size-4 shrink-0" /> <span className="truncate">{invoiceNumber(invoice.number)}</span></Link>
+                      <WhatsAppButton name={`${member.name} the invoice`} memberId={id} invoice={invoiceNumber(invoice.number)} href={whatsappLink(member.phone, invoiceMessage({
+                        name: member.name, planName: item.planName, endsOn: toYmd(item.endsOn), total: Number(invoice.total),
+                        paid: Number(invoice.total.minus(balances.get(invoice.id) ?? 0)), balance: Number(balances.get(invoice.id) ?? 0),
+                        number: invoiceNumber(invoice.number), url: urls.get(invoice.id)!, gymName: billing.invoiceName ?? billing.name,
+                      }))} className="h-11 flex-1 rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground">Send invoice</WhatsAppButton>
+                    </div>
+                  ) : Number(item.amount) > 0 && (
+                    <ActionButton action={createInvoice.bind(null, item.id)} done="Invoice ready to send" className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-background px-4 text-sm font-medium hover:bg-accent disabled:opacity-50"><FileText className="size-4" /> Create invoice</ActionButton>
+                  )}
                 </li>
               )
             })}
@@ -105,6 +129,8 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
           <Empty title="No memberships yet"><Link href={`/admin/members/${id}/renew`} className="underline underline-offset-4">Add one</Link></Empty>
         )}
       </Section>
+
+      <ActivityLog who={{ memberId: id }} entries={timeline} />
 
       <Section title="Details">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-3xl bg-muted p-5 text-sm">

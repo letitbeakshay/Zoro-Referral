@@ -53,6 +53,15 @@ export function formatDate(ymd: string): string {
   }).format(toDate(ymd))
 }
 
+/** A moment in the gym's own time, like "1 Jan, 6:23 pm". Shows the year if it isn't this one. */
+export function formatMoment(date: Date, timezone: string): string {
+  const year = (d: Date) => new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: timezone }).format(d)
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric", month: "short", year: year(date) === year(new Date()) ? undefined : "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: timezone,
+  }).format(date)
+}
+
 /** "2026-12" becomes "December 2026", or "Dec" when short. */
 export function formatMonth(month: string, short = false): string {
   return new Intl.DateTimeFormat("en-GB", { month: short ? "short" : "long", year: short ? undefined : "numeric", timeZone: "UTC" }).format(toDate(`${month}-01`))

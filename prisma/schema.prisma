@@ -15,12 +15,17 @@ model Gym {
   id          String       @id @default(uuid())
   name        String
   timezone    String       @default("Asia/Kolkata")
+  invoiceName String?      @map("invoice_name") // shown on invoices; the gym's name if empty
+  phone       String?
+  address     String?
   createdAt   DateTime     @default(now()) @map("created_at")
   staff       GymStaff[]
   members     Member[]
   memberships Membership[]
   leads       Lead[]
   payments    Payment[]
+  activities  Activity[]
+  invoices    Invoice[]
 
   @@map("gyms")
 }
@@ -51,6 +56,7 @@ model Lead {
   convertedMemberId String?   @map("converted_member_id")
   convertedMember   Member?   @relation(fields: [convertedMemberId], references: [id], onDelete: SetNull)
   createdAt         DateTime  @default(now()) @map("created_at")
+  activities        Activity[]
 
   @@index([gymId, status, followUpOn])
   @@map("leads")
@@ -68,6 +74,7 @@ model Membership {
   amount    Decimal? @db.Decimal(10, 2)
   createdAt DateTime @default(now()) @map("created_at")
   payments  Payment[]
+  invoice   Invoice?
 
   @@index([memberId, endsOn])
   @@index([gymId])
@@ -85,6 +92,7 @@ model Payment {
   membership   Membership? @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   kind         String      // membership, balance, registration
   amount       Decimal     @db.Decimal(10, 2)
+  method       String?     // Cash, UPI, Card, Bank transfer
   paidOn       DateTime    @map("paid_on") @db.Date
   createdAt    DateTime    @default(now()) @map("created_at")
 
@@ -120,10 +128,62 @@ model Member {
   memberships      Membership[]
   payments         Payment[]
   leads            Lead[]
+  activities       Activity[]
+  invoices         Invoice[]
 
   @@unique([gymId, phone])
   @@index([gymId, expiresOn])
   @@map("members")
+}
+
+// What was said or done with a lead or member. Staff write these; a few, like a
+// moved follow-up, are added by the app with kind "event".
+model Activity {
+  id        String   @id @default(uuid())
+  gymId     String   @map("gym_id")
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  leadId    String?  @map("lead_id")
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  memberId  String?  @map("member_id")
+  member    Member?  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  kind      String   // call, whatsapp, visit, note, event
+  body      String?
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([leadId, createdAt])
+  @@index([memberId, createdAt])
+  @@map("activities")
+}
+
+// A copy of the sale as it was billed, so later edits don't change it. The id is
+// also the secret part of the public link. Numbers count up from 1 in each gym
+// and are never reused: removing a membership cancels its invoice.
+model Invoice {
+  id           String      @id @default(uuid())
+  gymId        String      @map("gym_id")
+  gym          Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  number       Int
+  memberId     String      @map("member_id")
+  member       Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  membershipId String?     @unique @map("membership_id")
+  membership   Membership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  billName     String      @map("bill_name")
+  billPhone    String      @map("bill_phone")
+  billMemberId String?     @map("bill_member_id")
+  planName     String      @map("plan_name")
+  startsOn     DateTime    @map("starts_on") @db.Date
+  endsOn       DateTime    @map("ends_on") @db.Date
+  total        Decimal     @db.Decimal(10, 2)
+  due          Decimal     @default(0) @db.Decimal(10, 2) // still to pay when it was issued
+  method       String?
+  issuedOn     DateTime    @map("issued_on") @db.Date
+  cancelledAt  DateTime?   @map("cancelled_at")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@unique([gymId, number])
+  @@index([memberId])
+  @@map("invoices")
 }
 
 model Referral {
