@@ -53,17 +53,19 @@ export function PageHeader({ title, back, action }: { title: string; back?: stri
   )
 }
 
-export function PersonRow({ href, name, photo, detail, pill, action }: {
+export function PersonRow({ href, name, photo, detail, pill, action, prefetch = true }: {
   href: string
   name: string
   photo?: string | null
   detail: string
   pill: { label: string; tone: Tone }
   action?: React.ReactNode
+  /** Loads their page ahead while the row is on screen, so a tap opens it at once. */
+  prefetch?: boolean
 }) {
   return (
     <li className="flex items-center rounded-2xl bg-muted transition hover:bg-accent has-[a:first-child:active]:scale-[0.99]">
-      <Link href={href} prefetch className="relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
+      <Link href={href} prefetch={prefetch} className="relative flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3">
         <OpeningPage title={href.startsWith("/admin/leads") ? "Lead" : "Member"} name={name} photo={photo} />
         <Avatar name={name} src={photo} />
         <span className="min-w-0 flex-1">

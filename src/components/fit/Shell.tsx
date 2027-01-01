@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import * as Dialog from "@radix-ui/react-dialog"
-import { ChevronRight, Gift, Home, LogOut, Plus, Target, UserPlus, Users } from "lucide-react"
+import { ChevronRight, Home, LogOut, Plus, Settings, Target, UserPlus, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { AppGuards } from "./AppGuards"
 import { StatusStrip } from "./StatusStrip"
@@ -14,8 +14,13 @@ const LINKS = [
   { label: "Home", href: "/admin/dashboard", icon: Home },
   { label: "Leads", href: "/admin/leads", icon: Target },
   { label: "Members", href: "/admin/members", icon: Users },
-  { label: "Referrals", href: "/admin/referrals", icon: Gift },
+  { label: "Profile", href: "/admin/profile", icon: Settings },
 ]
+
+/** Referrals are opened from Profile, so they keep that tab lit. */
+function isActive(pathname: string, href: string) {
+  return pathname.startsWith(href) || (href === "/admin/profile" && pathname.startsWith("/admin/referrals"))
+}
 
 const ADD_OPTIONS = [
   { label: "New lead", detail: "Someone who asked about joining", href: "/admin/leads/new", icon: Target },
@@ -58,13 +63,13 @@ export function Shell({ gymName, email, newReferrals, children }: {
   const pathname = usePathname()
 
   const tab = ({ label, href, icon: Icon }: (typeof LINKS)[number]) => {
-    const active = pathname.startsWith(href)
+    const active = isActive(pathname, href)
     return (
       <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn("relative flex h-13 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium transition", active ? "bg-white/15 text-white" : "text-white/65")}>
         <Icon className="size-5" />
         {label}
-        {label === "Referrals" && newReferrals > 0 && (
-          <span className="absolute top-1.5 right-[28%] size-2 rounded-full bg-[#ffb02e]"><span className="sr-only">{newReferrals} new</span></span>
+        {label === "Profile" && newReferrals > 0 && (
+          <span className="absolute top-1.5 right-[28%] size-2 rounded-full bg-[#ffb02e]"><span className="sr-only">{newReferrals} new referrals</span></span>
         )}
       </Link>
     )
@@ -86,12 +91,12 @@ export function Shell({ gymName, email, newReferrals, children }: {
         </AddMenu>
         <nav aria-label="Main" className="space-y-1">
           {LINKS.map(({ label, href, icon: Icon }) => {
-            const active = pathname.startsWith(href)
+            const active = isActive(pathname, href)
             return (
               <Link key={href} href={href} prefetch aria-current={active ? "page" : undefined} className={cn("flex h-12 items-center gap-3 rounded-full px-4 text-[15px] font-medium transition", active ? "bg-white/15" : "text-white/65 hover:bg-white/5 hover:text-white")}>
                 <Icon className="size-5" />
                 <span className="flex-1">{label}</span>
-                {label === "Referrals" && newReferrals > 0 && (
+                {label === "Profile" && newReferrals > 0 && (
                   <span className="rounded-full bg-[#ffb02e] px-2 py-0.5 text-xs font-semibold text-black tabular-nums">{newReferrals}</span>
                 )}
               </Link>

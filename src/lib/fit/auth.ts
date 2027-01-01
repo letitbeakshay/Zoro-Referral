@@ -9,7 +9,9 @@ import { createClient } from "@/lib/supabase/server"
 export const PUBLIC_GYM_ID = "default"
 
 export type Staff = {
+  userId: string
   email: string
+  name: string | null
   gymId: string
   gym: { name: string; timezone: string }
 }
@@ -23,7 +25,7 @@ const getSession = cache(async (): Promise<{ signedIn: boolean; staff: Staff | n
 
   const staff = await prisma.gymStaff.findUnique({
     where: { userId: data.claims.sub },
-    select: { email: true, gymId: true, gym: { select: { name: true, timezone: true } } },
+    select: { userId: true, email: true, name: true, gymId: true, gym: { select: { name: true, timezone: true } } },
   })
   return { signedIn: true, staff }
 })

@@ -419,3 +419,97 @@ export async function deleteActivity(id: string): Promise<ActionResult> {
   await prisma.activity.deleteMany({ where: { id, gymId: staff.gymId, kind: { not: "event" } } })
   revalidatePath("/admin", "layout")
 }
+
+// Profile ------------------------------------------------------------------
+
+const planSchema = z.object({
+  name: z.string().trim().min(2, "Enter the plan's name").max(60, "Keep this under 60 characters"),
+  days: z.string().trim().refine((v) => /^\d{1,4}$/.test(v) && Number(v) >= 1 && Number(v) <= 3650, "Enter how many days it lasts").transform(Number),
+  amount: money,
+})
+
+/** Adds a plan, or changes one when an id is given. Past sales keep the name and price they were made with. */
+export async function savePlan(id: string | null, form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(planSchema, form)
+  if (failure) return failure
+  const { gymId } = staff
+  const taken = { error: `You already have a plan called ${data.name}`, field: "name" }
+  const others = await prisma.plan.findMany({ where: { gymId, ...(id ? { id: { not: id } } : {}) }, select: { name: true } })
+  if (others.some((plan) => plan.name.toLowerCase() === data.name.toLowerCase())) return taken
+  try {
+    const saved = await prisma.$transaction(async (tx) => {
+      if (id) {
+        const { count } = await tx.plan.updateMany({ where: { id, gymId }, data })
+        if (!count) return false
+      } else {
+        await tx.plan.create({ data: { ...data, gymId } })
+      }
+      await audit(tx, staff, id ? "PLAN_EDIT" : "PLAN_ADD", `Plan ${data.name}: ${data.days} days, ${data.amount ? `₹${data.amount}` : "no price"}`)
+      return true
+    })
+    if (!saved) return { error: "This plan no longer exists" }
+  } catch (error) {
+    if (isDuplicate(error)) return taken
+    throw error
+  }
+  revalidatePath("/admin", "layout")
+  redirect("/admin/profile/plans")
+}
+
+export async function deletePlan(id: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  await prisma.$transaction(async (tx) => {
+    const plan = await tx.plan.findFirst({ where: { id, gymId: staff.gymId } })
+    if (!plan) return
+    await tx.plan.deleteMany({ where: { id } })
+    await audit(tx, staff, "PLAN_DELETE", `Plan ${plan.name} removed`)
+  })
+  revalidatePath("/admin", "layout")
+  redirect("/admin/profile/plans")
+}
+
+const profileSchema = z.object({
+  name: z.string().trim().max(60, "Keep this under 60 characters").transform((v) => v || null),
+  avatar: memberSchema.shape.avatar,
+})
+
+export async function updateProfile(form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(profileSchema, form)
+  if (failure) return failure
+  await prisma.gymStaff.update({ where: { userId: staff.userId }, data })
+  revalidatePath("/admin", "layout")
+  redirect("/admin/profile")
+}
+
+/** Replaces the signed-in person's picture, straight from the camera on Profile. */
+export async function setMyPhoto(photo: string): Promise<ActionResult> {
+  const staff = await requireStaff()
+  if (!isSmallPhoto(photo)) return { error: "That photo could not be used. Try another one." }
+  await prisma.gymStaff.update({ where: { userId: staff.userId }, data: { avatar: photo } })
+  revalidatePath("/admin", "layout")
+}
+
+const gymSchema = z.object({
+  name: z.string().trim().min(2, "Enter your gym's name").max(80, "That name is too long"),
+  invoiceName: optionalText(80),
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^[+\d][\d\s()-]{5,19}$/.test(v) && v.replace(/\D/g, "").length >= 6), "Enter a phone number")
+    .transform((v) => v || null),
+  address: optionalText(200),
+})
+
+export async function updateGym(form: FormData): Promise<ActionResult> {
+  const staff = await requireStaff()
+  const { data, failure } = parse(gymSchema, form)
+  if (failure) return failure
+  await prisma.$transaction(async (tx) => {
+    await tx.gym.update({ where: { id: staff.gymId }, data })
+    await audit(tx, staff, "GYM_EDIT", `Gym details saved: ${[data.name, data.invoiceName, data.phone, data.address].filter(Boolean).join(", ")}`)
+  })
+  revalidatePath("/admin", "layout")
+  redirect("/admin/profile")
+}

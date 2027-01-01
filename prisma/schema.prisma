@@ -26,8 +26,24 @@ model Gym {
   payments    Payment[]
   activities  Activity[]
   invoices    Invoice[]
+  plans       Plan[]
 
   @@map("gyms")
+}
+
+// What the gym sells. Sales copy the name and price, so changing or removing a
+// plan never changes memberships or invoices already made.
+model Plan {
+  id        String   @id @default(uuid())
+  gymId     String   @map("gym_id")
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name      String
+  days      Int
+  amount    Decimal? @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([gymId, name])
+  @@map("plans")
 }
 
 // Links a Supabase Auth user to the gym they work at. No row means no access.
@@ -36,6 +52,8 @@ model GymStaff {
   gymId     String   @map("gym_id")
   gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
   email     String
+  name      String?
+  avatar    String?  // Base64 profile photo
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([gymId])

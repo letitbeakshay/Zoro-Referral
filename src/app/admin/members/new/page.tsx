@@ -6,7 +6,7 @@ import { PhotoField } from "@/components/fit/PhotoField"
 import { PageHeader } from "@/components/fit/ui"
 import { Screen } from "@/components/fit/Screen"
 import { requireStaff } from "@/lib/fit/auth"
-import { usualPlans } from "@/lib/fit/data"
+import { gymPlans } from "@/lib/fit/data"
 import { todayIn } from "@/lib/fit/dates"
 import { prisma } from "@/lib/prisma"
 
@@ -16,7 +16,7 @@ export default async function NewMemberPage({ searchParams }: PageProps<"/admin/
   const { gymId, gym } = await requireStaff()
   const { lead: leadId } = await searchParams
   const [plans, lead] = await Promise.all([
-    usualPlans(gymId),
+    gymPlans(gymId),
     typeof leadId === "string" ? prisma.lead.findFirst({ where: { id: leadId, gymId, status: "open" } }) : null,
   ])
 

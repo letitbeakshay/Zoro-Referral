@@ -2,26 +2,19 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import type { UsualPlan } from "@/lib/fit/data"
+import type { GymPlan } from "@/lib/fit/data"
 import { daysBetween, isYmd, membershipEnd } from "@/lib/fit/dates"
 import { formatMoney } from "@/lib/fit/money"
-import { PAYMENT_METHODS } from "@/lib/fit/options"
+import { DURATIONS, PAYMENT_METHODS } from "@/lib/fit/options"
 import { Choice, Field } from "./ui"
-
-const DURATIONS = [
-  { days: 30, label: "1 month" },
-  { days: 90, label: "3 months" },
-  { days: 180, label: "6 months" },
-  { days: 365, label: "1 year" },
-]
 
 const chip = "h-11 rounded-full px-4 text-sm font-medium transition"
 
-/** Picking a plan fills in its usual length and price. Everything stays editable. */
+/** Picking a plan fills in its length and price. Everything stays editable. */
 export function MembershipFields({ defaultStart, defaultPlan = "", plans }: {
   defaultStart: string
   defaultPlan?: string
-  plans: UsualPlan[]
+  plans: GymPlan[]
 }) {
   const [plan, setPlan] = React.useState(defaultPlan)
   const [start, setStart] = React.useState(defaultStart)
@@ -39,7 +32,7 @@ export function MembershipFields({ defaultStart, defaultPlan = "", plans }: {
     if (isYmd(start)) setEnd(membershipEnd(start, next))
   }
 
-  function choosePlan(item: UsualPlan) {
+  function choosePlan(item: GymPlan) {
     setPlan(item.name)
     changeDays(item.days)
     setAmount(item.amount?.toString() ?? "")
@@ -49,15 +42,17 @@ export function MembershipFields({ defaultStart, defaultPlan = "", plans }: {
     <div className="space-y-5">
       <div className="space-y-2">
         <Field label="Plan" name="planName" value={plan} onChange={(e) => setPlan(e.target.value)} placeholder="Monthly, Annual Elite, Couple offer" autoComplete="off" />
-        {plans.length > 0 && (
+        {plans.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {plans.map((item) => (
-              <button key={item.name} type="button" aria-pressed={plan === item.name} onClick={() => choosePlan(item)} className={cn(chip, plan === item.name ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted")}>
+              <button key={item.id} type="button" aria-pressed={plan === item.name} onClick={() => choosePlan(item)} className={cn(chip, plan === item.name ? "bg-primary text-primary-foreground" : "border border-border hover:bg-muted")}>
                 {item.name}
                 {item.amount !== null && <span className={cn("ml-1.5 font-normal", plan === item.name ? "text-white/65" : "text-muted-foreground")}>{formatMoney(item.amount)}</span>}
               </button>
             ))}
           </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Add your plans in Profile to pick them here with one tap.</p>
         )}
       </div>
       <div>

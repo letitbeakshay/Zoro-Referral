@@ -8,7 +8,7 @@ import { CameraSheet } from "./CameraSheet"
 const option =
   "inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-muted px-4 text-sm font-medium transition hover:bg-accent active:scale-[0.98] has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2"
 
-/** Take or choose a member's photo. Nothing is sent unless the photo was changed. */
+/** Take or choose a photo. Nothing is sent unless the photo was changed. */
 export function PhotoField({ current = null }: { current?: string | null }) {
   const [photo, setPhoto] = React.useState(current)
   const [error, setError] = React.useState(false)
@@ -32,7 +32,7 @@ export function PhotoField({ current = null }: { current?: string | null }) {
     <div role="group" aria-label="Photo" className="flex items-center gap-4">
       <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground">
         {/* eslint-disable-next-line @next/next/no-img-element -- small private photo */}
-        {photo ? <img src={photo} alt="Member's photo" className="size-full object-cover" /> : <Camera aria-hidden className="size-7" />}
+        {photo ? <img src={photo} alt="Current photo" className="size-full object-cover" /> : <Camera aria-hidden className="size-7" />}
       </span>
       <div className="min-w-0">
         <div className="flex flex-wrap gap-2">

@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { FileText, Pencil, Phone, Trash2 } from "lucide-react"
-import { createInvoice, deleteMembership } from "@/app/admin/actions"
+import { createInvoice, deleteMembership, setMemberPhoto } from "@/app/admin/actions"
 import { ActionButton } from "@/components/fit/ActionForm"
 import { ActivityLog } from "@/components/fit/ActivityLog"
-import { MemberPhoto } from "@/components/fit/MemberPhoto"
+import { PhotoButton } from "@/components/fit/PhotoButton"
 import { PaymentCard } from "@/components/fit/PaymentCard"
 import { WhatsAppButton } from "@/components/fit/WhatsAppButton"
 import { Avatar, Empty, PageHeader, Pill, Section } from "@/components/fit/ui"
@@ -59,9 +59,9 @@ export default async function MemberPage({ params }: PageProps<"/admin/members/[
 
       <section className="space-y-6 rounded-[2rem] bg-linear-to-b from-[#333337] to-[#0d0d0f] p-5 text-white">
         <div className="flex items-center gap-4">
-          <MemberPhoto memberId={id} name={member.name} hasPhoto={Boolean(member.avatar)}>
+          <PhotoButton action={setMemberPhoto.bind(null, id)} name={member.name} hasPhoto={Boolean(member.avatar)}>
             <Avatar name={member.name} src={member.avatar} size="lg" />
-          </MemberPhoto>
+          </PhotoButton>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xl font-semibold tracking-tight">{member.name}</p>
             <p className="text-white/70 tabular-nums">{displayPhone(member.phone)}</p>
